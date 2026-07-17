@@ -1,10 +1,12 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useEffect } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     Dimensions,
     Image,
     Linking,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
     ScrollView,
     StatusBar,
     StyleSheet,
@@ -21,23 +23,40 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+// ✅ NEW IMPORTS: Unread count for Notifications
+import {
+    getCriticalCount,
+    getUnreadCount,
+} from "../storage/notificationStorage";
+
 const { width } = Dimensions.get("window");
 
 // ==========================================
-// 1. ANIMATED SCAN BUTTON
+// 1. ANIMATED & SCROLL-RESPONSIVE SCAN BUTTON
 // ==========================================
-function FloatingScanButton() {
+function FloatingScanButton({ visible }: { visible: boolean }) {
   const scale = useSharedValue(1);
+  const opacity = useSharedValue(1);
+
   useEffect(() => {
     scale.value = withRepeat(
-      withTiming(1.08, { duration: 1500, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1.06, { duration: 1400, easing: Easing.inOut(Easing.ease) }),
       -1,
       true,
     );
   }, []);
+
+  useEffect(() => {
+    opacity.value = withTiming(visible ? 1 : 0, { duration: 250 });
+  }, [visible]);
+
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
+    opacity: opacity.value,
   }));
+
+  if (!visible) return null;
+
   return (
     <Animated.View style={[styles.floatingBtnWrapper, animatedStyle]}>
       <TouchableOpacity
@@ -46,7 +65,7 @@ function FloatingScanButton() {
         style={styles.floatingBtn}
       >
         <View style={styles.qrIconBg}>
-          <MaterialIcons name="qr-code-scanner" size={22} color="#FFFFFF" />
+          <MaterialIcons name="qr-code-scanner" size={20} color="#FFFFFF" />
         </View>
         <Text style={styles.floatingText}>Scan QR</Text>
       </TouchableOpacity>
@@ -55,376 +74,870 @@ function FloatingScanButton() {
 }
 
 // ==========================================
-// 2. MAIN APP
+// 2. MAIN APP COMPONENT
 // ==========================================
 export default function IndexScreen() {
+  const [scanBtnVisible, setScanBtnVisible] = useState(true);
+  const lastOffsetY = useRef(0);
+
+  const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
+  const bannerScrollViewRef = useRef<ScrollView>(null);
+
+  // ✅ NEW: State for unread notifications
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [criticalCount, setCriticalCount] = useState(0);
+
+  const banners = [
+    "https://assetscdn1.paytm.com/images/catalog/view_item/1942488/761925040689554.jpg",
+    "https://assetscdn1.paytm.com/images/catalog/view_item/3134667/36887499051496070.png",
+    "https://wpblogassets.paytm.com/paytmblog/uploads/2026/06/Pocket-money-1.png",
+  ];
+
+  // ✅ NEW: Function to load unread & critical count
+  const loadUnreadCount = useCallback(async () => {
+    try {
+      const count = await getUnreadCount();
+      const critical = await getCriticalCount();
+      setUnreadCount(count);
+      setCriticalCount(critical);
+    } catch (error) {
+      console.error("Error loading unread count:", error);
+    }
+  }, []);
+
+  // ✅ NEW: Refresh count when screen gets focus
+  useFocusEffect(
+    useCallback(() => {
+      loadUnreadCount();
+    }, [loadUnreadCount]),
+  );
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      let nextIndex = currentBannerIndex + 1;
+      if (nextIndex >= banners.length) {
+        nextIndex = 0;
+      }
+      setCurrentBannerIndex(nextIndex);
+      bannerScrollViewRef.current?.scrollTo({
+        x: nextIndex * (width - 32),
+        animated: true,
+      });
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [currentBannerIndex]);
+
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const currentOffset = event.nativeEvent.contentOffset.y;
+    if (currentOffset <= 10) {
+      setScanBtnVisible(true);
+    } else if (currentOffset > lastOffsetY.current + 10) {
+      setScanBtnVisible(false);
+    } else if (currentOffset < lastOffsetY.current - 10) {
+      setScanBtnVisible(true);
+    }
+    lastOffsetY.current = currentOffset;
+  };
+
+  // --- Helper for WebView Navigation ---
+  const openWebView = (url: string, title: string) => {
+    router.push({
+      pathname: "/webview",
+      params: { url, title },
+    });
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F9F9F9" />
+    // CRASH FIX: Wrapped entire app in a standard View to bypass the router wrapper error
+    <View style={{ flex: 1 }}>
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F5F7FA" />
 
-      {/* --- HEADER --- */}
-      <View style={styles.header}>
-        <View style={styles.avatar}>
-          <MaterialIcons name="person" size={24} color="#FFFFFF" />
-        </View>
-        <Image
-          source={{
-            uri: "https://cdn.brandfetch.io/idRNBjXRVq/theme/light/logo.svg?c=1bxid64Mup7aczewSAYMX&t=1700163043069",
-          }}
-          style={styles.logoImage}
-        />
-        <View style={styles.headerIcons}>
-          <MaterialIcons name="search" size={26} color="#333" />
-          <MaterialIcons
-            name="notifications-none"
-            size={26}
-            color="#333"
-            style={{ marginLeft: 18 }}
-          />
-        </View>
-      </View>
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 160 }}
-      >
-        {/* --- 1. UPI MONEY TRANSFER --- */}
-        <Text style={styles.sectionTitle}>UPI Money Transfer</Text>
-        <View style={styles.card}>
-          <View style={styles.gridRow}>
-            <UPIIcon
-              icon="qr-code-scanner"
-              label="Scan & Pay"
-              onPress={() => router.push("/qr")}
+        {/* --- HEADER --- */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.push("/profile")}>
+            <Image
+              source={{
+                uri: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQkRAukH2cv5qcVXU-qWcwk5lrbH7LNm5SiGKRe-TpScw&s=10",
+              }}
+              style={styles.avatar}
             />
-            <UPIIcon icon="compare-arrows" label="To Mobile / Contact" />
-            <UPIIcon icon="account-balance" label="To Bank & Self A/c" />
-            <UPIIcon icon="history" label="Balance & History" />
+          </TouchableOpacity>
+
+          <View style={styles.logoContainer}>
+            <Image
+              source={{
+                uri: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcROL8NWJAxjnTyv9Cf-yW8RRCRDD9yoYbQdTnctEwvn7Q&s=10",
+              }}
+              style={styles.logoImage}
+            />
+          </View>
+
+          <View style={styles.headerIcons}>
+            <TouchableOpacity onPress={() => router.push("/search")}>
+              <MaterialIcons name="search" size={26} color="#1C2126" />
+            </TouchableOpacity>
+
+            {/* ✅ UPDATED: Bell Icon with Unread Badge & Critical Badge */}
+            <TouchableOpacity
+              onPress={() => router.push("/notifications")}
+              style={styles.bellContainer}
+            >
+              <MaterialIcons
+                name="notifications-none"
+                size={26}
+                color="#1C2126"
+              />
+              {/* Unread Count Badge */}
+              {unreadCount > 0 && (
+                <View style={styles.badgeContainer}>
+                  <Text style={styles.badgeText}>
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </Text>
+                </View>
+              )}
+              {/* Critical Alert Badge (Red Exclamation) */}
+              {criticalCount > 0 && (
+                <View style={styles.criticalBadgeContainer}>
+                  <Text style={styles.criticalBadgeText}>!</Text>
+                </View>
+              )}
+            </TouchableOpacity>
           </View>
         </View>
 
-        {/* --- BANNER 1 --- */}
-        <View style={styles.bannerContainer}>
-          <Image
-            source={{
-              uri: "https://cdn.brandfetch.io/idRNBjXRVq/w/1500/h/500/theme/dark/idBgivP_cu.jpeg?c=1bxid64Mup7aczewSAYMX&t=1764485349159",
-            }}
-            style={styles.bannerImage}
-          />
-        </View>
-
-        {/* --- 2. CREDIT SCORE & FLIGHTS --- */}
-        <View style={styles.twoColContainer}>
-          <View style={[styles.halfCard, { marginRight: 8 }]}>
-            <View style={styles.cardRow}>
-              <MaterialIcons name="speed" size={22} color="#002970" />
-              <Text style={styles.cardTitle}>Credit Score</Text>
-            </View>
-            <Text style={styles.cardSubtext}>
-              Free, 1-tap check : no impact on score
-            </Text>
-          </View>
-          <View style={[styles.halfCard, { marginLeft: 8 }]}>
-            <View style={styles.cardRow}>
-              <MaterialIcons name="flight-takeoff" size={22} color="#002970" />
-              <Text style={styles.cardTitle}>Flights @15% Off</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* --- 3. PILL ROWS --- */}
         <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16 }}
-          style={{ marginBottom: 16 }}
+          showsVerticalScrollIndicator={false}
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={{ paddingBottom: 160 }}
         >
-          <PillBtn icon="flash-on" text="What's New" />
-          <PillBtn icon="card-giftcard" text="Refer & Win" />
-          <PillBtn icon="money-off" text="Cashback & Offers" />
-        </ScrollView>
+          {/* --- 1. UPI MONEY TRANSFER --- */}
+          <Text style={styles.sectionTitle}>UPI Money Transfer</Text>
+          <View style={styles.card}>
+            <View style={styles.gridRow}>
+              <UPIIcon
+                icon="qr-code-scanner"
+                label1="Scan"
+                label2="& Pay"
+                onPress={() => router.push("/qr")}
+              />
+              <UPIIcon
+                icon="contact-phone"
+                label1="To Mobile /"
+                label2="Contact"
+                onPress={() => router.push("/pay-anyone")}
+              />
+              <UPIIcon
+                icon="account-balance"
+                label1="To Bank &"
+                label2="Self A/c"
+                onPress={() => router.push("/recent-payments")}
+              />
+              <UPIIcon
+                icon="history"
+                label1="Balance &"
+                label2="History"
+                onPress={() => router.push("/history")}
+              />
+            </View>
+          </View>
 
-        {/* --- 4. TRAVEL & TICKETS (Clickable) --- */}
-        <Text style={styles.sectionTitle}>Travel & Tickets</Text>
-        <View style={styles.card}>
-          <View style={styles.gridRow}>
-            <LineIcon
-              icon="flight-takeoff"
-              label="Flight"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="train"
-              label="Train"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="directions-bus"
-              label="Bus"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="hotel"
-              label="Hotels"
-              onPress={() => router.push("/payment")}
-            />
+          {/* --- 2. RECHARGE & BILLS --- */}
+          <View style={styles.card}>
+            <View style={styles.cardHeaderRow}>
+              <Text style={styles.cardSectionTitle}>Recharge & Bills</Text>
+              <TouchableOpacity
+                onPress={() =>
+                  openWebView("https://paytm.com/recharge", "Recharge & Bills")
+                }
+              >
+                <Text style={styles.viewAllText}>View All</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.gridRow}>
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139262/4300780470454006.png"
+                label1="Mobile"
+                label2="Recharge"
+                onPress={() =>
+                  openWebView("https://paytm.com/recharge", "Mobile Recharge")
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139280/4301801179843778.png"
+                label1="Credit"
+                label2="Card Bill"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/loans-credit-cards/credit-cards/",
+                    "Credit Card Bill",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/852465/4300852037182865.png"
+                label1="DTH"
+                label2="Recharge"
+                onPress={() =>
+                  openWebView("https://paytm.com/dth-recharge", "DTH Recharge")
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139189/23570772961276.png"
+                label1="Electricity"
+                label2="Bill"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/electricity-bill-payment",
+                    "Electricity Bill",
+                  )
+                }
+              />
+            </View>
+            <View style={[styles.gridRow, { marginTop: 20 }]}>
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/852462/4300829684406147.png"
+                label1="FASTag"
+                label2="Recharge"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/fastag-recharge",
+                    "FASTag Recharge",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3240134/1916089451230272.png"
+                label1="Broadband"
+                label2="Landline"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/landline-bill-payment",
+                    "Broadband & Landline",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3240113/2239894721908140.png"
+                label1="Piped"
+                label2="Gas"
+                onPress={() =>
+                  openWebView("https://paytm.com/gas-bill-payment", "Piped Gas")
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139157/23699134059132.png"
+                label1="Water"
+                label2="Bill"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/water-bill-payment",
+                    "Water Bill",
+                  )
+                }
+              />
+            </View>
           </View>
-          <View style={[styles.rowStart, { marginTop: 16 }]}>
-            <PillSmall
-              icon="train"
-              text="Metro Tickets"
-              onPress={() => router.push("/payment")}
-            />
-            <PillSmall
-              icon="flight-takeoff"
-              text="Track Flight Status"
-              style={{ marginLeft: 12 }}
-              onPress={() => router.push("/payment")}
-            />
-          </View>
-        </View>
 
-        {/* --- 5. GOLD & SILVER (Clickable) --- */}
-        <Text style={styles.sectionTitle}>Gold & Silver</Text>
-        <View style={styles.card}>
-          <View style={styles.gridRow}>
-            <LineIcon
-              icon="monetization-on"
-              label="Save Gold Daily"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="shopping-bag"
-              label="Buy Gold"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="shopping-bag"
-              label="Buy Silver"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="notifications-none"
-              label="Gold Price Alert"
-              onPress={() => router.push("/payment")}
-            />
-          </View>
-        </View>
+          {/* --- 3. CREDIT SCORE & FLIGHTS --- */}
+          <View style={styles.splitContainer}>
+            <View style={styles.splitLeftCard}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <Text style={styles.splitCardTitle}>Credit Score</Text>
+                <MaterialIcons name="speed" size={24} color="#00BAF2" />
+              </View>
+              <Text style={styles.splitCardSubtext}>
+                Free, 1-tap check : no impact on score
+              </Text>
+            </View>
 
-        {/* --- 6. FINANCIAL SERVICES (Clickable) --- */}
-        <Text style={styles.sectionTitle}>Financial Services</Text>
-        <View style={styles.card}>
-          <View style={[styles.gridRow, { marginBottom: 16 }]}>
-            <LineIcon
-              icon="monetization-on"
-              label="Loan"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="bar-chart"
-              label="Mutual Fund"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="health-and-safety"
-              label="Insurance"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="speed"
-              label="Free Credit Score"
-              onPress={() => router.push("/payment")}
-            />
+            <View style={styles.splitRightContainer}>
+              <View style={[styles.splitRightCard, { marginBottom: 8 }]}>
+                <MaterialIcons
+                  name="flight-takeoff"
+                  size={18}
+                  color="#00BAF2"
+                />
+                <Text style={styles.splitSmallTitle}>Flights @15% Off</Text>
+              </View>
+              <View style={styles.splitRightCard}>
+                <MaterialIcons name="bolt" size={20} color="#FFB300" />
+                <Text style={styles.splitSmallTitle}>What's New</Text>
+              </View>
+            </View>
           </View>
-          <View style={styles.gridRow}>
-            <LineIcon
-              icon="payments"
-              label="Paytm Postpaid"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="trending-up"
-              label="Stocks"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="credit-card"
-              label="Get Credit Card"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="grid-view"
-              label="View All"
-              onPress={() => router.push("/payment")}
-            />
-          </View>
-        </View>
 
-        {/* --- 7. FREE TOOLS --- */}
-        <Text style={styles.sectionTitle}>Free Tools</Text>
-        <View style={styles.card}>
+          {/* --- 4. PILL ROWS --- */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 12 }}
+            contentContainerStyle={{ paddingHorizontal: 16 }}
+            style={{ marginBottom: 16 }}
           >
-            <TouchableOpacity
-              style={[styles.toolBox, { backgroundColor: "#E8F5E9" }]}
-              onPress={() => router.push("/payment")}
-            >
-              <Text style={styles.toolTitle}>Check Your Credit Score</Text>
-              <Image
-                source={{
-                  uri: "https://cdn-icons-png.flaticon.com/512/3456/3456490.png",
-                }}
-                style={styles.toolImage}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.toolBox,
-                { backgroundColor: "#FFF8E1", marginLeft: 12 },
-              ]}
-              onPress={() => router.push("/payment")}
-            >
-              <Text style={styles.toolTitle}>Set Gold Price Alerts</Text>
-              <Image
-                source={{
-                  uri: "https://cdn-icons-png.flaticon.com/512/8637/8637446.png",
-                }}
-                style={styles.toolImage}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.toolBox,
-                { backgroundColor: "#FFEBEE", marginLeft: 12 },
-              ]}
-              onPress={() => router.push("/payment")}
-            >
-              <Text style={styles.toolTitle}>Track Your Spends</Text>
-              <Image
-                source={{
-                  uri: "https://cdn-icons-png.flaticon.com/512/2830/2830307.png",
-                }}
-                style={styles.toolImage}
-              />
-            </TouchableOpacity>
+            <PillBtn icon="card-giftcard" text="Refer & Win" />
+            <PillBtn icon="local-offer" text="Cashback & Offers" />
+            <PillBtn icon="account-balance-wallet" text="Wallet Services" />
           </ScrollView>
-        </View>
 
-        {/* --- 8. DO MORE (Clickable) --- */}
-        <Text style={styles.sectionTitle}>Do More with Paytm</Text>
-        <View style={styles.card}>
-          <View style={[styles.gridRow, { marginBottom: 16 }]}>
-            <LineIcon
-              icon="local-offer"
-              label="Claim Deals"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="card-giftcard"
-              label="Gift Vouchers"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="money-off"
-              label="Cashback & Offers"
-              onPress={() => router.push("/payment")}
-            />
-            <LineIcon
-              icon="grid-view"
-              label="See All Services"
-              onPress={() => router.push("/payment")}
-            />
+          {/* --- 5. SLIDING BANNER CAROUSEL --- */}
+          <View style={styles.bannerContainer}>
+            <ScrollView
+              ref={bannerScrollViewRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={(e) => {
+                const newIndex = Math.round(
+                  e.nativeEvent.contentOffset.x / (width - 32),
+                );
+                setCurrentBannerIndex(newIndex);
+              }}
+            >
+              {banners.map((url, idx) => (
+                <Image
+                  key={idx}
+                  source={{ uri: url }}
+                  style={styles.bannerImage}
+                />
+              ))}
+            </ScrollView>
+            <View style={styles.carouselIndicatorContainer}>
+              {banners.map((_, idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.carouselIndicator,
+                    currentBannerIndex === idx
+                      ? styles.carouselIndicatorActive
+                      : null,
+                  ]}
+                />
+              ))}
+            </View>
           </View>
-        </View>
 
-        {/* --- BANNER 2 --- */}
-        <View style={styles.bannerContainer}>
-          <Image
-            source={{
-              uri: "https://img.freepik.com/free-vector/gradient-ui-ux-elements-background_23-2149056159.jpg",
-            }}
-            style={styles.bannerImage}
-          />
-        </View>
-
-        {/* --- 9. PROMOTED (Clickable) --- */}
-        <Text style={styles.sectionTitle}>Promoted</Text>
-        <View style={styles.card}>
-          <View style={styles.gridRow}>
-            <BrandBox label="Flipkart" url="https://www.flipkart.com" />
-            <BrandBox label="AJIO" url="https://www.ajio.com" />
-            <BrandBox label="GIVA" url="https://www.giva.co" />
-            <BrandBox label="JioSaavn" url="https://www.jiosaavn.com" />
+          {/* --- 6. INVESTMENTS --- */}
+          <Text style={styles.sectionTitle}>Investments</Text>
+          <View style={styles.card}>
+            <View style={styles.gridRow}>
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/852474/24077396351472.png"
+                label1="Mutual Fund"
+                label2="SIP"
+                onPress={() =>
+                  openWebView(
+                    "https://www.paytmmoney.com/mutual-funds",
+                    "Mutual Funds",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/857749/24595215721236.png"
+                label1="Stocks"
+                label2=""
+                onPress={() =>
+                  openWebView("https://www.paytmmoney.com/stocks", "Stocks")
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3240138/1916692149077142.png"
+                label1="NPS"
+                label2=""
+                onPress={() => openWebView("https://paytm.com/nps", "NPS")}
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/852473/36897106278224582.png"
+                label1="Save in"
+                label2="Gold"
+                onPress={() =>
+                  openWebView("https://paytm.com/digitalgold", "Save in Gold")
+                }
+              />
+            </View>
           </View>
-        </View>
 
-        {/* --- 10. YOU ❤️ PAYTM --- */}
-        <TouchableOpacity
-          style={styles.footerCard}
-          onPress={() => Linking.openURL("https://paytm.com/refer")}
-        >
-          <Text style={styles.footerText}>You ❤️ Paytm</Text>
-          <Text style={styles.footerSubtext}>
-            Your friends are going to love us too!
-          </Text>
-          <View style={styles.referBtn}>
-            <Text style={styles.referText}>Refer & Win up to ₹200 →</Text>
+          {/* --- 7. LOANS & CREDIT CARDS --- */}
+          <Text style={styles.sectionTitle}>Loans & Credit Cards</Text>
+          <View style={styles.card}>
+            <View style={styles.gridRow}>
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139191/36896695838480386.png"
+                label1="Paytm"
+                label2="Postpaid"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/loans-credit-cards/paytm-postpaid/",
+                    "Paytm Postpaid",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139191/36896695838480386.png"
+                label1="Personal"
+                label2="Loan"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/loans-credit-cards/personal-loan/",
+                    "Personal Loan",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139191/36896695838480386.png"
+                label1="Loan on"
+                label2="Mutual Fund"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/loans-credit-cards/loan-against-mutual-funds/",
+                    "Loan on Mutual Fund",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/852473/36897106278224582.png"
+                label1="Gold"
+                label2="Loan"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/loans-credit-cards/gold-loan/",
+                    "Gold Loan",
+                  )
+                }
+              />
+            </View>
+            <View style={[styles.gridRow, { marginTop: 20 }]}>
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139280/4301801179843778.png"
+                label1="Free Credit"
+                label2="Score"
+                onPress={() =>
+                  openWebView(
+                    "https://credit-score.lending.paytm.com/",
+                    "Free Credit Score",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQdg9VSoqEBHBYKPkimVJfQ60OdKAQdiShC6Flrcvw5uA&s=10"
+                label1="Get Credit"
+                label2="Card"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/loans-credit-cards/credit-cards/",
+                    "Get Credit Card",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQdg9VSoqEBHBYKPkimVJfQ60OdKAQdiShC6Flrcvw5uA&s=10"
+                label1="Pay Credit"
+                label2="Card Bill"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/loans-credit-cards/credit-cards/",
+                    "Pay Credit Card Bill",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQiyGPcQ6C8v6fzUEXF6nKmNW5s5EH3Ik1r3dBgtqMGFA&s=10"
+                label1="Link RuPay"
+                label2="Card to UPI"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/support/upi/activate-rupay-credit-card-on-upi-paytm",
+                    "Link RuPay Card to UPI",
+                  )
+                }
+              />
+            </View>
           </View>
-        </TouchableOpacity>
-      </ScrollView>
 
-      {/* --- FLOATING SCAN QR BUTTON --- */}
-      <FloatingScanButton />
-    </SafeAreaView>
+          {/* --- 8. INSURANCE --- */}
+          <Text style={styles.sectionTitle}>Insurance</Text>
+          <View style={styles.card}>
+            <View style={styles.gridRow}>
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSvhPh13Z06WAFJnmWnAvSmC2J_pJeZw9wFjstSPP1yKg&s=10"
+                label1="Bike"
+                label2="Insurance"
+                onPress={() =>
+                  openWebView(
+                    "https://paytminsurance.co.in/two-wheeler-insurance/",
+                    "Bike Insurance",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRvJjt8dtJ-hcfogLrLeKP0S7FNWMjsvXgEpFpFeBDOcA&s=10"
+                label1="Car"
+                label2="Insurance"
+                onPress={() =>
+                  openWebView("https://paytminsurance.co.in/", "Car Insurance")
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139205/4301783024420928.png"
+                label1="Health"
+                label2="Insurance"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/insurance-premium-payment",
+                    "Health Insurance",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139190/28166908026950857.png"
+                label1="All Insurance"
+                label2="Products"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/insurance-premium-payment",
+                    "All Insurance Products",
+                  )
+                }
+              />
+            </View>
+          </View>
+
+          {/* --- 9. TRAVEL & TICKETS --- */}
+          <Text style={styles.sectionTitle}>Travel & Tickets</Text>
+          <View style={styles.card}>
+            <View style={styles.gridRow}>
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/wap/production/20260128/1769583668741.png"
+                label1="Flight"
+                label2="Tickets"
+                onPress={() =>
+                  openWebView(
+                    "https://tickets.paytm.com/flights",
+                    "Flight Tickets",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/wap/production/20260128/1769583668464.png"
+                label1="Bus"
+                label2="Tickets"
+                onPress={() =>
+                  openWebView("https://tickets.paytm.com/bus", "Bus Tickets")
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/wap/production/20260128/1769583668110.png"
+                label1="Train"
+                label2="Tickets"
+                onPress={() =>
+                  openWebView(
+                    "https://tickets.paytm.com/trains",
+                    "Train Tickets",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3240139/2244974996361726.png"
+                label1="Hotel"
+                label2="Booking"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/r/clubs-association-payment",
+                    "Club & Association",
+                  )
+                }
+              />
+            </View>
+            <View style={[styles.rowStart, { marginTop: 12 }]}>
+              <PillSmall
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/852461/4300869065089385.png"
+                text="Metro Tickets"
+                onPress={() =>
+                  openWebView("https://paytm.com/metro", "Metro Tickets")
+                }
+              />
+              <PillSmall
+                icon="flight-takeoff"
+                text="Track Flight Status"
+                style={{ marginLeft: 12 }}
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/flight-status",
+                    "Flight Status",
+                  )
+                }
+              />
+            </View>
+          </View>
+
+          {/* --- 10. DEALS & OFFERS --- */}
+          <Text style={styles.sectionTitle}>Deals & Offers</Text>
+          <View style={styles.card}>
+            <View style={styles.gridRow}>
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTSZfRbilr89NVDR1YrdZzuHoiJu51kPAC12mMDVRdfgQ&s=10"
+                label1="Gift"
+                label2="Vouchers"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/support/rewards-cashback/paytm-gift-cards-a-guide-to-buying-and-gifting-vouchers-from-top-brands",
+                    "Gift Vouchers",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSzSiG_BMreXmAAMVTaVxs9DzVA7EGK9f7ZdUcTTM1ugA&s=10"
+                label1="Claim"
+                label2="Deals"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/offer/open-app-win-up-to-75",
+                    "Claim Deals",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSpQxHRzQN3evgTtB8toAPJ9Yy4iYeV0EmLfwGwSI4VAg&s=10"
+                label1="Game"
+                label2="Center"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/offer/invite-your-friends-to-play-games",
+                    "Game Center",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139191/36896695838480386.png"
+                label1="Cashback"
+                label2="& Offers"
+                onPress={() =>
+                  openWebView("https://paytm.com/offers", "Cashback & Offers")
+                }
+              />
+            </View>
+          </View>
+
+          {/* --- 11. PAYTM PAYMENTS BANK --- */}
+          <Text style={styles.sectionTitle}>Paytm Payments Bank</Text>
+          <View style={styles.card}>
+            <View style={styles.gridRow}>
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTdZJZyT_WLOijniHZ7Z_7W6ZzDGgWzTJAmI0FsfEj1XQ&s=10"
+                label1="Bank"
+                label2="Account"
+                onPress={() =>
+                  openWebView(
+                    "https://www.paytm.bank.in/",
+                    "Paytm Payments Bank",
+                  )
+                }
+              />
+              <View style={styles.gridItem}>
+                <View />
+              </View>
+              <View style={styles.gridItem}>
+                <View />
+              </View>
+              <View style={styles.gridItem}>
+                <View />
+              </View>
+            </View>
+          </View>
+
+          {/* --- 12. FREE TOOLS --- */}
+          <Text style={styles.sectionTitle}>Free Tools</Text>
+          <View style={styles.card}>
+            <View style={styles.gridRow}>
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139280/4301801179843778.png"
+                label1="Check Your"
+                label2="Credit Score"
+                onPress={() =>
+                  openWebView(
+                    "https://credit-score.lending.paytm.com/",
+                    "Check Credit Score",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/852473/36897106278224582.png"
+                label1="Set Gold"
+                label2="Price Alerts"
+                onPress={() =>
+                  openWebView(
+                    "https://www.paytmmoney.com/blog/price-alerts-on-paytm-money-never-miss-the-right-moment-to-trade/",
+                    "Set Gold Price Alerts",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139230/36897583849249232.png"
+                label1="Track Your"
+                label2="Spends"
+                onPress={() =>
+                  openWebView(
+                    "https://paytm.com/balance-history",
+                    "Track Your Spends",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139199/24466700722093.png"
+                label1="Check PNR"
+                label2="Status"
+                onPress={() =>
+                  openWebView(
+                    "https://tickets.paytm.com/trains/pnr-status",
+                    "Check PNR Status",
+                  )
+                }
+              />
+            </View>
+          </View>
+
+          {/* --- 13. DO MORE WITH PAYTM --- */}
+          <Text style={styles.sectionTitle}>Do More with Paytm</Text>
+          <View style={styles.card}>
+            <View style={styles.gridRow}>
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3139191/36896695838480386.png"
+                label1="Claim"
+                label2="Deals"
+                onPress={() =>
+                  openWebView("https://paytm.com/offers", "Claim Deals")
+                }
+              />
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRtRcQDu5m8BTLe5LT3Q4mPz0A9WnJp9rWazzjXJSgm_w&s=10"
+                label1="Scan QR"
+                label2="Pay"
+                onPress={() => router.push("/qr")}
+              />
+              <ImageIcon
+                uri="https://assetscdn1.paytm.com/images/catalog/view_item/3179319/36886901834673050.png"
+                label1="View All"
+                label2="Services"
+                onPress={() =>
+                  openWebView("https://paytm.com/all", "All Services")
+                }
+              />
+              <View style={styles.gridItem}>
+                <View />
+              </View>
+            </View>
+          </View>
+
+          {/* --- 14. PROMOTED --- */}
+          <Text style={styles.sectionTitle}>Promoted Brands</Text>
+          <View style={styles.card}>
+            <View style={styles.gridRow}>
+              <BrandBox
+                label="Flipkart"
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSPmTPqlHJAqy2bZ17t_YF1pc9pBmqt_2z7L-AfLRBmoA&s=10"
+                url="https://www.flipkart.com"
+              />
+              <BrandBox
+                label="AJIO"
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQUTkd6xiL7gJ3oDVVgN3svjPWqXmGiSDVpfU3RhH7nRg&s=10"
+                url="https://www.ajio.com"
+              />
+              <BrandBox
+                label="GIVA"
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS0BmGi-04-Qf8aDo4FeggZaesghELbQxwe1nA7N3_QAQ&s=10"
+                url="https://www.giva.co"
+              />
+              <BrandBox
+                label="Jio Saavn"
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR1lBcin0KMxfzqEANcSZW1VrlDQ9mB3XesKm0vtmZEC1v2b9QbVUL7D0XE&s=10"
+                url="https://www.jiosaavn.com"
+              />
+            </View>
+          </View>
+
+          {/* --- 15. YOU ❤️ PAYTM --- */}
+          <TouchableOpacity
+            style={styles.footerCard}
+            onPress={() =>
+              Linking.openURL("https://paytm.com/offer/refer-steps")
+            }
+          >
+            <Text style={styles.footerText}>
+              You <Text style={{ color: "#FF3D00" }}>❤️</Text> Paytm
+            </Text>
+            <Text style={styles.footerSubtext}>
+              Your friends are going to love us too!
+            </Text>
+            <View style={styles.referBtn}>
+              <Text style={styles.referText}>Refer & Win up to ₹200 →</Text>
+            </View>
+          </TouchableOpacity>
+        </ScrollView>
+
+        {/* --- FLOATING SCAN QR BUTTON --- */}
+        <FloatingScanButton visible={scanBtnVisible} />
+      </SafeAreaView>
+    </View>
   );
 }
 
 // ==========================================
-// 3. HELPER COMPONENTS (All Clickable Now)
+// 3. HELPER COMPONENTS
 // ==========================================
+
 const UPIIcon = ({
   icon,
-  label,
+  label1,
+  label2,
   onPress,
 }: {
   icon: any;
-  label: string;
+  label1: string;
+  label2: string;
   onPress?: any;
 }) => (
-  <TouchableOpacity
-    onPress={onPress}
-    style={{ alignItems: "center", width: "25%" }}
-  >
+  <TouchableOpacity onPress={onPress} style={styles.gridItem}>
     <View style={styles.blueCircle}>
       <MaterialIcons name={icon} size={26} color="#FFFFFF" />
     </View>
-    <Text style={styles.gridLabel}>{label}</Text>
+    <Text style={styles.gridLabel}>{label1}</Text>
+    <Text style={styles.gridLabel}>{label2}</Text>
   </TouchableOpacity>
 );
 
-const LineIcon = ({
+const ImageIcon = ({
+  uri,
   icon,
-  label,
+  label1,
+  label2,
   onPress,
 }: {
-  icon: any;
-  label: string;
+  uri?: string;
+  icon?: any;
+  label1: string;
+  label2: string;
   onPress?: any;
 }) => (
-  <TouchableOpacity
-    onPress={onPress}
-    style={{ alignItems: "center", width: "25%" }}
-  >
-    <MaterialIcons
-      name={icon}
-      size={28}
-      color="#00BAF2"
-      style={{ marginBottom: 8 }}
-    />
-    <Text style={styles.gridLabel}>{label}</Text>
+  <TouchableOpacity onPress={onPress} style={styles.gridItem}>
+    {uri ? (
+      <Image source={{ uri }} style={styles.imageIconStyle} />
+    ) : (
+      <MaterialIcons
+        name={icon}
+        size={32}
+        color="#00BAF2"
+        style={{ marginBottom: 10 }}
+      />
+    )}
+    <Text style={styles.gridLabel}>{label1}</Text>
+    <Text style={styles.gridLabel}>{label2}</Text>
   </TouchableOpacity>
 );
 
@@ -436,29 +949,46 @@ const PillBtn = ({ icon, text }: { icon: any; text: string }) => (
 );
 
 const PillSmall = ({
+  uri,
   icon,
   text,
   style,
   onPress,
 }: {
-  icon: any;
+  uri?: string;
+  icon?: any;
   text: string;
   style?: any;
   onPress?: any;
 }) => (
   <TouchableOpacity onPress={onPress} style={[styles.pillSmall, style]}>
-    <MaterialIcons name={icon} size={16} color="#002970" />
+    {uri ? (
+      <Image
+        source={{ uri }}
+        style={{ width: 18, height: 18, resizeMode: "contain" }}
+      />
+    ) : (
+      <MaterialIcons name={icon} size={18} color="#002970" />
+    )}
     <Text style={styles.pillSmallText}>{text}</Text>
   </TouchableOpacity>
 );
 
-const BrandBox = ({ label, url }: { label: string; url: string }) => (
+const BrandBox = ({
+  label,
+  uri,
+  url,
+}: {
+  label: string;
+  uri: string;
+  url: string;
+}) => (
   <TouchableOpacity
     onPress={() => Linking.openURL(url)}
-    style={{ alignItems: "center", width: "25%" }}
+    style={styles.gridItem}
   >
     <View style={styles.brandBox}>
-      <Text style={styles.brandLetter}>{label[0]}</Text>
+      <Image source={{ uri }} style={styles.brandIconImage} />
     </View>
     <Text style={styles.brandLabel}>{label}</Text>
   </TouchableOpacity>
@@ -468,207 +998,372 @@ const BrandBox = ({ label, url }: { label: string; url: string }) => (
 // 4. STYLES
 // ==========================================
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F9F9F9" },
+  container: { flex: 1, backgroundColor: "#F5F7FA" },
 
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    backgroundColor: "#FFFFFF",
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 6,
   },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#E8F0FE",
-    justifyContent: "center",
-    alignItems: "center",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    resizeMode: "cover",
   },
-  logoImage: { width: 100, height: 32, resizeMode: "contain" },
+  logoContainer: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  logoImage: {
+    width: 170,
+    height: 65,
+    resizeMode: "contain",
+    alignSelf: "flex-start",
+  },
   headerIcons: { flexDirection: "row", alignItems: "center" },
 
   sectionTitle: {
-    fontSize: 20,
-    fontFamily: "Inter",
-    fontWeight: "700",
-    color: "#002970",
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#1C2126",
     marginHorizontal: 16,
-    marginBottom: 14,
-    marginTop: 24,
+    marginBottom: 10,
+    marginTop: 20,
+    fontFamily: "System",
+    letterSpacing: -0.3,
   },
   card: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 16,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 18,
     marginHorizontal: 16,
-    marginBottom: 14,
-    elevation: 2,
+    marginBottom: 12,
     shadowColor: "#000",
-    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
   },
+  cardHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  cardSectionTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#1C2126",
+    fontFamily: "System",
+  },
+  viewAllText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#00BAF2",
+    fontFamily: "System",
+  },
+
   gridRow: { flexDirection: "row", justifyContent: "space-between" },
+  gridItem: { alignItems: "center", width: "25%" },
 
   blueCircle: {
-    width: 52,
-    height: 52,
+    width: 48,
+    height: 48,
     backgroundColor: "#002970",
-    borderRadius: 26,
+    borderRadius: 24,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 8,
   },
+  imageIconStyle: {
+    width: 36,
+    height: 36,
+    marginBottom: 8,
+    resizeMode: "contain",
+  },
   gridLabel: {
-    fontSize: 13,
-    fontFamily: "Inter",
-    fontWeight: "500",
+    fontSize: 12,
+    fontWeight: "600",
     textAlign: "center",
-    color: "#333",
-    lineHeight: 18,
+    color: "#4B5563",
+    lineHeight: 14,
+    fontFamily: "System",
   },
 
-  twoColContainer: {
+  splitContainer: {
     flexDirection: "row",
-    paddingHorizontal: 16,
-    marginBottom: 16,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    marginTop: 4,
   },
-  halfCard: {
+  splitLeftCard: {
     flex: 1,
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 18,
-    elevation: 2,
+    borderRadius: 16,
+    padding: 16,
+    marginRight: 6,
+    justifyContent: "space-between",
     shadowColor: "#000",
-    shadowOpacity: 0.05,
-    minHeight: 100,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
   },
-  cardRow: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: "600",
+  splitRightContainer: {
+    flex: 1,
+    marginLeft: 6,
+    justifyContent: "space-between",
+  },
+  splitRightCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  splitCardTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#1C2126",
+    fontFamily: "System",
+  },
+  splitCardSubtext: {
+    fontSize: 12,
+    color: "#6B7280",
+    lineHeight: 15,
+    marginTop: 8,
+    fontFamily: "System",
+  },
+  splitSmallTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#1C2126",
     marginLeft: 10,
-    color: "#002970",
+    fontFamily: "System",
   },
-  cardSubtext: { fontSize: 13, color: "#666", lineHeight: 20, marginTop: 4 },
 
   pillBtn: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#FFFFFF",
-    borderRadius: 25,
+    borderRadius: 20,
     paddingVertical: 10,
-    paddingHorizontal: 18,
-    marginRight: 10,
-    elevation: 2,
+    paddingHorizontal: 14,
+    marginRight: 8,
   },
   pillBtnText: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: "#002970",
-    marginLeft: 8,
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#1C2126",
+    marginLeft: 6,
+    fontFamily: "System",
   },
-  rowStart: { flexDirection: "row", paddingHorizontal: 4 },
+  rowStart: { flexDirection: "row", paddingHorizontal: 0 },
   pillSmall: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F4F6F8",
-    borderRadius: 25,
+    backgroundColor: "#F3F4F6",
+    borderRadius: 20,
     paddingVertical: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
   },
   pillSmallText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#002970",
-    marginLeft: 8,
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#4B5563",
+    marginLeft: 6,
+    fontFamily: "System",
   },
 
   bannerContainer: {
     marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 20,
+    marginBottom: 12,
+    borderRadius: 16,
     overflow: "hidden",
-    height: 140,
+    height: 100,
+    position: "relative",
   },
-  bannerImage: { width: "100%", height: "100%", resizeMode: "cover" },
+  bannerImage: {
+    width: width - 32,
+    height: "100%",
+    resizeMode: "cover",
+  },
+  carouselIndicatorContainer: {
+    position: "absolute",
+    bottom: 8,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  carouselIndicator: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(255, 255, 255, 0.4)",
+    marginHorizontal: 3,
+  },
+  carouselIndicatorActive: {
+    backgroundColor: "#FFFFFF",
+    width: 12,
+  },
 
   brandBox: {
     width: 44,
     height: 44,
-    borderRadius: 10,
-    backgroundColor: "#F4F6F8",
+    borderRadius: 12,
+    backgroundColor: "#F3F4F6",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 6,
+    overflow: "hidden",
   },
-  brandLetter: { color: "#333", fontWeight: "bold", fontSize: 18 },
-  brandLabel: { fontSize: 13, fontWeight: "500", color: "#333" },
+  brandIconImage: {
+    width: "100%",
+    height: "100%",
+    resizeMode: "contain",
+  },
+  brandLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#374151",
+    fontFamily: "System",
+  },
 
   toolBox: {
-    width: width / 2.8,
-    height: 120,
+    width: width / 3.2,
+    height: 130,
     borderRadius: 16,
-    padding: 12,
+    padding: 16,
     justifyContent: "space-between",
-    alignItems: "center",
   },
   toolTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    textAlign: "center",
-    color: "#333",
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#1C2126",
     lineHeight: 18,
+    fontFamily: "System",
   },
-  toolImage: { width: 45, height: 45, resizeMode: "contain", marginTop: 4 },
+  toolImage: {
+    width: 44,
+    height: 44,
+    resizeMode: "contain",
+    alignSelf: "flex-end",
+  },
 
   footerCard: {
-    backgroundColor: "#FFFFFF",
-    padding: 20,
-    marginHorizontal: 16,
-    marginBottom: 20,
-    borderRadius: 20,
+    padding: 24,
     alignItems: "center",
   },
-  footerText: { fontSize: 18, fontWeight: "600", color: "#002970" },
+  footerText: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#1C2126",
+    fontFamily: "System",
+  },
   footerSubtext: {
     fontSize: 13,
-    color: "#666",
+    color: "#6B7280",
     marginTop: 4,
     marginBottom: 12,
+    fontFamily: "System",
   },
   referBtn: {
-    backgroundColor: "#E3F2FD",
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 25,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
   },
-  referText: { fontSize: 13, fontWeight: "bold", color: "#002970" },
+  referText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#00BAF2",
+    fontFamily: "System",
+  },
 
   floatingBtnWrapper: {
     position: "absolute",
-    bottom: 30,
+    bottom: 24,
     alignSelf: "center",
     zIndex: 10,
   },
   floatingBtn: {
-    width: 170,
-    height: 54,
+    width: 130,
+    height: 46,
     backgroundColor: "#002970",
-    borderRadius: 30,
+    borderRadius: 23,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    elevation: 10,
+    elevation: 8,
     shadowColor: "#002970",
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
   },
   qrIconBg: {
-    padding: 6,
+    padding: 4,
     backgroundColor: "rgba(255,255,255,0.2)",
     borderRadius: 6,
-    marginRight: 12,
+    marginRight: 8,
   },
-  floatingText: { color: "#FFFFFF", fontWeight: "bold", fontSize: 17 },
+  floatingText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 14,
+    fontFamily: "System",
+  },
+
+  // ✅ NEW: Notification Badge Styles
+  bellContainer: {
+    position: "relative",
+    padding: 4,
+    marginLeft: 20,
+  },
+  badgeContainer: {
+    position: "absolute",
+    top: -2,
+    right: -4,
+    backgroundColor: "#D32F2F",
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#F5F7FA",
+  },
+  badgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "700",
+    paddingHorizontal: 4,
+  },
+  criticalBadgeContainer: {
+    position: "absolute",
+    top: -6,
+    right: -12,
+    backgroundColor: "#FF5722",
+    borderRadius: 10,
+    width: 16,
+    height: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#F5F7FA",
+  },
+  criticalBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "900",
+  },
 });
