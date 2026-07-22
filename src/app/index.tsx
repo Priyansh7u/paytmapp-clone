@@ -1,8 +1,11 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+    Animated,
     Dimensions,
+    Easing,
     Image,
     Linking,
     NativeScrollEvent,
@@ -14,13 +17,6 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
-import Animated, {
-    Easing,
-    useAnimatedStyle,
-    useSharedValue,
-    withRepeat,
-    withTiming,
-} from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 // ✅ NEW IMPORTS: Unread count for Notifications
@@ -35,39 +31,111 @@ const { width } = Dimensions.get("window");
 // 1. ANIMATED & SCROLL-RESPONSIVE SCAN BUTTON
 // ==========================================
 function FloatingScanButton({ visible }: { visible: boolean }) {
-  const scale = useSharedValue(1);
-  const opacity = useSharedValue(1);
+  const scale = useRef(new Animated.Value(1)).current;
+  const opacity = useRef(new Animated.Value(1)).current;
+  const translateY = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    scale.value = withRepeat(
-      withTiming(1.06, { duration: 1400, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
+    // Continuous breathing pulse animation
+    const pulseAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.05,
+          duration: 1400,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1400,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
     );
+    pulseAnimation.start();
+
+    return () => pulseAnimation.stop();
   }, []);
 
   useEffect(() => {
-    opacity.value = withTiming(visible ? 1 : 0, { duration: 250 });
+    if (visible) {
+      // Show animation - slide up and fade in
+      Animated.parallel([
+        Animated.spring(translateY, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 80,
+          friction: 10,
+        }),
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 300,
+          easing: Easing.out(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.spring(scale, {
+          toValue: 1,
+          useNativeDriver: true,
+          tension: 80,
+          friction: 10,
+        }),
+      ]).start();
+    } else {
+      // Hide animation - slide down and fade out
+      Animated.parallel([
+        Animated.timing(translateY, {
+          toValue: 100,
+          duration: 250,
+          easing: Easing.in(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0,
+          duration: 250,
+          easing: Easing.in(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(scale, {
+          toValue: 0.8,
+          duration: 250,
+          easing: Easing.in(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
   }, [visible]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-    opacity: opacity.value,
-  }));
-
-  if (!visible) return null;
-
   return (
-    <Animated.View style={[styles.floatingBtnWrapper, animatedStyle]}>
+    <Animated.View
+      style={[
+        styles.floatingBtnWrapper,
+        {
+          transform: [
+            { scale: Animated.multiply(scale, pulseAnim) },
+            { translateY: translateY },
+          ],
+          opacity: opacity,
+        },
+      ]}
+    >
       <TouchableOpacity
-        activeOpacity={0.9}
+        activeOpacity={0.85}
         onPress={() => router.push("/qr")}
-        style={styles.floatingBtn}
+        style={styles.floatingTouchable}
       >
-        <View style={styles.qrIconBg}>
-          <MaterialIcons name="qr-code-scanner" size={20} color="#FFFFFF" />
-        </View>
-        <Text style={styles.floatingText}>Scan QR</Text>
+        <LinearGradient
+          colors={["#0055D6", "#002A78", "#000B22"]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.floatingBtnGradient}
+        >
+          <View style={styles.qrIconBg}>
+            <MaterialIcons name="qr-code-scanner" size={20} color="#FFFFFF" />
+          </View>
+          <Text style={styles.floatingText}>Scan QR</Text>
+        </LinearGradient>
       </TouchableOpacity>
     </Animated.View>
   );
@@ -79,6 +147,7 @@ function FloatingScanButton({ visible }: { visible: boolean }) {
 export default function IndexScreen() {
   const [scanBtnVisible, setScanBtnVisible] = useState(true);
   const lastOffsetY = useRef(0);
+  const scrollDirection = useRef<"up" | "down" | "idle">("idle");
 
   const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
   const bannerScrollViewRef = useRef<ScrollView>(null);
@@ -128,15 +197,36 @@ export default function IndexScreen() {
     return () => clearTimeout(timer);
   }, [currentBannerIndex]);
 
+  // ✅ UPDATED: Enhanced scroll handler with smooth animation trigger
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const currentOffset = event.nativeEvent.contentOffset.y;
-    if (currentOffset <= 10) {
-      setScanBtnVisible(true);
-    } else if (currentOffset > lastOffsetY.current + 10) {
-      setScanBtnVisible(false);
-    } else if (currentOffset < lastOffsetY.current - 10) {
-      setScanBtnVisible(true);
+    const scrollThreshold = 20; // Minimum scroll distance to trigger animation
+
+    // Detect scroll direction
+    if (currentOffset > lastOffsetY.current + scrollThreshold) {
+      scrollDirection.current = "down";
+    } else if (currentOffset < lastOffsetY.current - scrollThreshold) {
+      scrollDirection.current = "up";
     }
+
+    // Show/Hide button based on scroll position and direction
+    if (currentOffset <= 15) {
+      // At the very top - always show
+      if (!scanBtnVisible) setScanBtnVisible(true);
+    } else if (
+      currentOffset > lastOffsetY.current + 15 &&
+      scrollDirection.current === "down"
+    ) {
+      // Scrolling down - hide button
+      if (scanBtnVisible) setScanBtnVisible(false);
+    } else if (
+      currentOffset < lastOffsetY.current - 10 &&
+      scrollDirection.current === "up"
+    ) {
+      // Scrolling up - show button
+      if (!scanBtnVisible) setScanBtnVisible(true);
+    }
+
     lastOffsetY.current = currentOffset;
   };
 
@@ -149,10 +239,9 @@ export default function IndexScreen() {
   };
 
   return (
-    // CRASH FIX: Wrapped entire app in a standard View to bypass the router wrapper error
     <View style={{ flex: 1 }}>
       <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" backgroundColor="#F5F7FA" />
+        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
         {/* --- HEADER --- */}
         <View style={styles.header}>
@@ -211,7 +300,7 @@ export default function IndexScreen() {
           showsVerticalScrollIndicator={false}
           onScroll={handleScroll}
           scrollEventThrottle={16}
-          contentContainerStyle={{ paddingBottom: 160 }}
+          contentContainerStyle={{ paddingBottom: 180 }}
         >
           {/* --- 1. UPI MONEY TRANSFER --- */}
           <Text style={styles.sectionTitle}>UPI Money Transfer</Text>
@@ -1006,6 +1095,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     paddingHorizontal: 16,
     paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(0,0,0,0.05)",
   },
   avatar: {
     width: 40,
@@ -1031,7 +1122,7 @@ const styles = StyleSheet.create({
     color: "#1C2126",
     marginHorizontal: 16,
     marginBottom: 10,
-    marginTop: 20,
+    marginTop: 24,
     fontFamily: "System",
     letterSpacing: -0.3,
   },
@@ -1043,10 +1134,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 12,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
+    shadowRadius: 6,
+    elevation: 2,
   },
   cardHeaderRow: {
     flexDirection: "row",
@@ -1108,10 +1199,10 @@ const styles = StyleSheet.create({
     marginRight: 6,
     justifyContent: "space-between",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
+    shadowRadius: 6,
+    elevation: 2,
   },
   splitRightContainer: {
     flex: 1,
@@ -1126,10 +1217,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
+    shadowRadius: 6,
+    elevation: 2,
   },
   splitCardTitle: {
     fontSize: 15,
@@ -1290,40 +1381,48 @@ const styles = StyleSheet.create({
     fontFamily: "System",
   },
 
+  // ✅ UPDATED: Floating Scan QR Button with animation
   floatingBtnWrapper: {
     position: "absolute",
     bottom: 24,
     alignSelf: "center",
-    zIndex: 10,
+    zIndex: 9999,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 12,
   },
-  floatingBtn: {
-    width: 130,
-    height: 46,
-    backgroundColor: "#002970",
-    borderRadius: 23,
+  floatingTouchable: {
+    borderRadius: 30,
+    borderWidth: 1.2,
+    borderColor: "#1E68E5",
+    overflow: "hidden",
+  },
+  floatingBtnGradient: {
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    elevation: 8,
-    shadowColor: "#002970",
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
+    justifyContent: "center",
+    paddingHorizontal: 28,
+    paddingVertical: 12,
+    minWidth: 195,
+    height: 52,
+    borderRadius: 30,
   },
   qrIconBg: {
     padding: 4,
     backgroundColor: "rgba(255,255,255,0.2)",
     borderRadius: 6,
-    marginRight: 8,
+    marginRight: 10,
   },
   floatingText: {
     color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 14,
-    fontFamily: "System",
+    fontSize: 20,
+    fontWeight: "700",
+    letterSpacing: 0.2,
   },
 
-  // ✅ NEW: Notification Badge Styles
+  // ✅ Notification Badge Styles
   bellContainer: {
     position: "relative",
     padding: 4,

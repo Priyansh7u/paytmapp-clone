@@ -34,7 +34,7 @@ const { width } = Dimensions.get("window");
 const BANK_LOGO_URL =
   "https://companieslogo.com/img/orig/UNIONBANK.NS-5bba728d.png?t=1720244494";
 
-// NEW MONEY TRANSFER ICON (PNG provided by you)
+// NEW MONEY TRANSFER ICON
 const MONEY_TRANSFER_ICON_URL =
   "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTBOGze8wQaodKqwjGf3qHutKWjBofUksiKWQxUJFFJ5A&s=10";
 
@@ -303,7 +303,7 @@ export default function HistoryScreen() {
 
     return (
       <View key={month} style={styles.monthGroupContainer}>
-        {/* Monthly Header - PERFECT ALIGNMENT */}
+        {/* Monthly Header */}
         <View style={styles.monthHeaderContainer}>
           <Text style={styles.monthLabel}>{month}</Text>
           <TouchableOpacity style={styles.monthTotalContainer}>
@@ -314,19 +314,18 @@ export default function HistoryScreen() {
               </Text>
             </View>
             <View style={styles.monthChevronBtn}>
-              <MaterialIcons name="chevron-right" size={18} color="#00BAF2" />
+              <MaterialIcons name="chevron-right" size={16} color="#00BAF2" />
             </View>
           </TouchableOpacity>
         </View>
 
-        {/* Transaction Cards (Pixel Perfect Matched) */}
+        {/* Transaction Cards */}
         {txs.map((item, index) => {
           const isFailed = item.status === "FAILED";
           const isCredit =
             item.amount > 0 &&
             item.merchantName?.toLowerCase().includes("received");
 
-          // NEW AVATAR LOGIC: Colorful & Professional
           const isBansal = item.merchantName?.toLowerCase().includes("bansal");
           const initials =
             item.merchantName
@@ -365,14 +364,20 @@ export default function HistoryScreen() {
                     style={[
                       styles.avatarCircle,
                       isBansal
-                        ? { backgroundColor: "#FFF7D4" } // Yellow for Business
-                        : { backgroundColor: "#E3EAFD" }, // Soft Blue/Purple Gradient feel for Users
+                        ? { backgroundColor: "#FEF6D6" }
+                        : { backgroundColor: "#D2F1E4" },
                     ]}
                   >
                     {isBansal ? (
-                      <Text style={{ fontSize: 22, lineHeight: 24 }}>🛍️</Text>
+                      <View style={styles.garmentIconContainer}>
+                        <MaterialIcons
+                          name="checkroom"
+                          size={24}
+                          color="#0C2A70"
+                        />
+                      </View>
                     ) : (
-                      <Text style={[styles.avatarText, { color: "#1E2022" }]}>
+                      <Text style={[styles.avatarText, { color: "#2BB19B" }]}>
                         {initials}
                       </Text>
                     )}
@@ -385,13 +390,13 @@ export default function HistoryScreen() {
                       {item.date || "Sent on 03 Jul, 09:03 PM"}
                     </Text>
 
-                    {/* Badge Pill - using YOUR provided PNG */}
+                    {/* Badge Pill */}
                     <View style={styles.txnBadge}>
                       {isFailed ? (
                         <View style={[styles.badgePill, styles.badgeFailed]}>
                           <MaterialIcons
                             name="cancel"
-                            size={14}
+                            size={12}
                             color="#D32F2F"
                           />
                           <Text style={styles.txnBadgeTextFailed}> Failed</Text>
@@ -400,11 +405,10 @@ export default function HistoryScreen() {
                         <View style={[styles.badgePill, styles.badgeSuccess]}>
                           <MaterialIcons
                             name="account-balance-wallet"
-                            size={14}
+                            size={12}
                             color="#14AE5C"
                           />
                           <Text style={styles.txnBadgeTextSuccess}>
-                            {" "}
                             Money Received
                           </Text>
                         </View>
@@ -413,8 +417,8 @@ export default function HistoryScreen() {
                           <Image
                             source={{ uri: MONEY_TRANSFER_ICON_URL }}
                             style={{
-                              width: 14,
-                              height: 14,
+                              width: 12,
+                              height: 12,
                               resizeMode: "contain",
                               marginRight: 4,
                             }}
@@ -428,10 +432,10 @@ export default function HistoryScreen() {
                   </View>
                 </View>
 
-                {/* Right Side (PERFECT BALANCE ALIGNMENT) */}
+                {/* Right Side */}
                 <View style={styles.txnRight}>
                   {isFailed ? (
-                    <>
+                    <View style={{ alignItems: "flex-end" }}>
                       <Text
                         style={[
                           styles.txnAmount,
@@ -441,9 +445,9 @@ export default function HistoryScreen() {
                         ₹{Math.abs(item.amount)}
                       </Text>
                       <Text style={styles.failedStatusText}>Failed !</Text>
-                    </>
+                    </View>
                   ) : (
-                    <>
+                    <View style={{ alignItems: "flex-end" }}>
                       <Text
                         style={[
                           styles.txnAmount,
@@ -463,7 +467,7 @@ export default function HistoryScreen() {
                           style={styles.fromBankLogo}
                         />
                       </View>
-                    </>
+                    </View>
                   )}
                 </View>
               </View>
@@ -479,10 +483,11 @@ export default function HistoryScreen() {
       {/* --- TOP HEADER --- */}
       <View style={styles.headerContainer}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <MaterialIcons name="arrow-back" size={26} color="#111" />
+          <MaterialIcons name="arrow-back" size={24} color="#111" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Balance & History</Text>
       </View>
+
+      <Text style={styles.headerTitle}>Balance & History</Text>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -543,7 +548,7 @@ export default function HistoryScreen() {
                   <Text style={styles.bankNameText}>UPI Lite</Text>
                 </View>
                 <View style={styles.upiLiteIconBox}>
-                  <MaterialIcons name="flash-on" size={16} color="#FFF" />
+                  <MaterialIcons name="flash-on" size={16} color="#FFB300" />
                 </View>
               </View>
               <TouchableOpacity
@@ -555,7 +560,7 @@ export default function HistoryScreen() {
             </View>
           </View>
 
-          {/* Card 3: Add Paytm Postpaid (Light Blue Gradient with Dotted Border) */}
+          {/* Card 3: Add Paytm Postpaid */}
           <TouchableOpacity style={styles.accountCardDottedBlue}>
             <LinearGradient
               colors={["#FFFFFF", "#EAF6FC"]}
@@ -563,7 +568,7 @@ export default function HistoryScreen() {
             >
               <View style={styles.dottedCardBadgeRow}>
                 <View style={styles.blueCircleBadge}>
-                  <MaterialIcons name="add" size={18} color="#FFFFFF" />
+                  <MaterialIcons name="add" size={12} color="#FFFFFF" />
                 </View>
               </View>
               <View style={styles.dottedCardTextContainer}>
@@ -578,10 +583,10 @@ export default function HistoryScreen() {
             </LinearGradient>
           </TouchableOpacity>
 
-          {/* Card 4: Setup Pocket Money (Light Blue Gradient with Dotted Border) */}
+          {/* Card 4: Setup Pocket Money */}
           <TouchableOpacity
             style={styles.accountCardDottedBlue}
-            onPress={() => router.push("/add-money")} // ✅ ADD MONEY
+            onPress={() => router.push("/add-money")}
           >
             <LinearGradient
               colors={["#FFFFFF", "#EAF6FC"]}
@@ -589,7 +594,7 @@ export default function HistoryScreen() {
             >
               <View style={styles.dottedCardBadgeRow}>
                 <View style={styles.blueCircleBadge}>
-                  <MaterialIcons name="add" size={18} color="#FFFFFF" />
+                  <MaterialIcons name="add" size={12} color="#FFFFFF" />
                 </View>
               </View>
               <View style={styles.dottedCardTextContainer}>
@@ -600,7 +605,7 @@ export default function HistoryScreen() {
                 <View style={styles.mockPocketContainer}>
                   <MaterialIcons
                     name="account-balance-wallet"
-                    size={16}
+                    size={10}
                     color="#00BAF2"
                   />
                   <Text style={styles.mockPocketText}>paytm</Text>
@@ -609,10 +614,10 @@ export default function HistoryScreen() {
             </LinearGradient>
           </TouchableOpacity>
 
-          {/* Card 5: Add Bank Account (Light Blue Gradient with Dotted Border) */}
+          {/* Card 5: Add Bank Account */}
           <TouchableOpacity
             style={styles.accountCardDottedBlue}
-            onPress={() => router.push("/manage-banks")} // ✅ MANAGE BANKS
+            onPress={() => router.push("/manage-banks")}
           >
             <LinearGradient
               colors={["#FFFFFF", "#EAF6FC"]}
@@ -620,7 +625,7 @@ export default function HistoryScreen() {
             >
               <View style={styles.dottedCardBadgeRow}>
                 <View style={styles.blueCircleBadge}>
-                  <MaterialIcons name="add" size={18} color="#FFFFFF" />
+                  <MaterialIcons name="add" size={12} color="#FFFFFF" />
                 </View>
               </View>
               <View style={styles.dottedCardTextContainer}>
@@ -629,8 +634,8 @@ export default function HistoryScreen() {
               </View>
               <View style={styles.gradientCardBottomIcon}>
                 <View style={styles.mockBankRow}>
-                  <MaterialIcons name="storefront" size={16} color="#002970" />
-                  <MaterialIcons name="qr-code-2" size={16} color="#14AE5C" />
+                  <MaterialIcons name="storefront" size={10} color="#002970" />
+                  <MaterialIcons name="qr-code-2" size={10} color="#14AE5C" />
                 </View>
               </View>
             </LinearGradient>
@@ -647,12 +652,7 @@ export default function HistoryScreen() {
         >
           <TouchableOpacity style={styles.portfolioCard}>
             <View style={styles.portfolioIconBox}>
-              <Image
-                source={{
-                  uri: "https://assetscdn1.paytm.com/images/catalog/view_item/852473/36897106278224582.png",
-                }}
-                style={{ width: 28, height: 28, resizeMode: "contain" }}
-              />
+              <Text style={{ fontSize: 16 }}>💰</Text>
             </View>
             <View style={{ flex: 1, justifyContent: "center" }}>
               <Text style={styles.portfolioTitle}>Save in Gold</Text>
@@ -662,12 +662,7 @@ export default function HistoryScreen() {
 
           <TouchableOpacity style={styles.portfolioCard}>
             <View style={styles.portfolioIconBox}>
-              <Image
-                source={{
-                  uri: "https://assetscdn1.paytm.com/images/catalog/view_item/852473/36897106278224582.png",
-                }}
-                style={{ width: 28, height: 28, resizeMode: "contain" }}
-              />
+              <Text style={{ fontSize: 16 }}>🪙</Text>
             </View>
             <View style={{ flex: 1, justifyContent: "center" }}>
               <Text style={styles.portfolioTitle}>Gold SIP</Text>
@@ -684,19 +679,19 @@ export default function HistoryScreen() {
               onPress={() => setIsSearchVisible(!isSearchVisible)}
               style={styles.headerIconButton}
             >
-              <MaterialIcons name="search" size={26} color="#111" />
+              <MaterialIcons name="search" size={24} color="#111" />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setFilterModalVisible(true)}
               style={styles.headerIconButton}
             >
-              <MaterialIcons name="tune" size={26} color="#111" />
+              <MaterialIcons name="tune" size={24} color="#111" />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleDownload}
               style={styles.headerIconButton}
             >
-              <MaterialIcons name="file-download" size={26} color="#111" />
+              <MaterialIcons name="file-download" size={24} color="#111" />
             </TouchableOpacity>
           </View>
         </View>
@@ -706,7 +701,7 @@ export default function HistoryScreen() {
           <View style={styles.searchContainer}>
             <MaterialIcons
               name="search"
-              size={24}
+              size={20}
               color="#666"
               style={styles.searchIcon}
             />
@@ -720,7 +715,7 @@ export default function HistoryScreen() {
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => handleSearch("")}>
-                <MaterialIcons name="close" size={24} color="#666" />
+                <MaterialIcons name="close" size={20} color="#666" />
               </TouchableOpacity>
             )}
           </View>
@@ -737,6 +732,13 @@ export default function HistoryScreen() {
         ) : (
           monthKeys.map((month) => renderMonthGroup({ item: month }))
         )}
+
+        {/* Brand Bottom Footer Center Pinned */}
+        <View style={styles.brandFooter}>
+          <Text style={styles.brandFooterText}>paytm</Text>
+          <Text style={styles.brandFooterDivider}>|</Text>
+          <Text style={styles.brandFooterSub}>Powered by UPI</Text>
+        </View>
       </ScrollView>
 
       {/* --- PROFESSIONAL UPI PIN MODAL --- */}
@@ -848,7 +850,7 @@ export default function HistoryScreen() {
                   style={styles.upiNumKey}
                   onPress={() => handleKeyPress("back")}
                 >
-                  <Feather name="delete" size={28} color="#111" />
+                  <Feather name="delete" size={24} color="#111" />
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.upiNumKey}
@@ -860,7 +862,7 @@ export default function HistoryScreen() {
                   style={[styles.upiNumKey, styles.upiSubmitKey]}
                   onPress={() => handleKeyPress("submit")}
                 >
-                  <MaterialIcons name="check" size={32} color="#FFF" />
+                  <MaterialIcons name="check" size={28} color="#FFF" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -902,12 +904,6 @@ export default function HistoryScreen() {
                 ),
               )}
             </View>
-            <TouchableOpacity
-              style={styles.modalCloseBtn}
-              onPress={() => setFilterModalVisible(false)}
-            >
-              <Text style={styles.modalCloseText}>Close</Text>
-            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -915,155 +911,146 @@ export default function HistoryScreen() {
   );
 }
 
-// ==========================================
-// PERFECT PAYTM TEMPLATE STYLES
-// ==========================================
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F6F8",
-  },
-
-  // --- HEADER ---
-  headerContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 20,
     backgroundColor: "#FFFFFF",
   },
+  headerContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 4,
+  },
   backBtn: {
-    alignSelf: "flex-start",
-    marginBottom: 16,
     padding: 4,
   },
   headerTitle: {
-    fontSize: 28,
-    fontWeight: "800",
+    fontSize: 32,
+    fontWeight: "700",
     color: "#1E2022",
+    paddingHorizontal: 20,
+    marginTop: 6,
     letterSpacing: -0.5,
   },
   scrollContent: {
     paddingBottom: 40,
   },
-
-  // --- SECTIONS ---
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "700",
     color: "#1E2022",
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     marginTop: 24,
     marginBottom: 14,
   },
-
-  // --- ACCOUNTS CAROUSEL ---
   carousel: {
-    marginBottom: 20,
+    paddingLeft: 20,
   },
   carouselContainer: {
-    paddingHorizontal: 16,
+    paddingRight: 40,
     gap: 12,
   },
+
+  /* --- RESIZED WHITE CARDS --- */
   accountCardWhite: {
-    width: 160,
-    height: 130,
+    width: 132,
+    height: 104,
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
+    padding: 10,
     borderWidth: 1,
-    borderColor: "#ECEEF0",
-    justifyContent: "flex-end",
-    overflow: "hidden",
+    borderColor: "#EEF2F6",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+    justifyContent: "space-between",
   },
   accountCardContent: {
     flex: 1,
     justifyContent: "space-between",
-    paddingTop: 16,
-    paddingBottom: 16,
   },
   bankHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    paddingHorizontal: 16,
-  },
-  bankLogoRight: {
-    width: 22,
-    height: 22,
-    resizeMode: "contain",
-    marginTop: 2,
   },
   bankNameText: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "700",
     color: "#1E2022",
-    lineHeight: 20,
+    lineHeight: 18,
   },
   bankSubText: {
-    fontSize: 13,
+    fontSize: 11,
+    color: "#78828A",
+    marginTop: 1,
     fontWeight: "500",
-    color: "#7E8A97",
-    marginTop: 2,
+  },
+  bankLogoRight: {
+    width: 16,
+    height: 16,
+    resizeMode: "contain",
+  },
+  upiLiteIconBox: {
+    justifyContent: "center",
+    alignItems: "center",
   },
   checkBalanceBtn: {
-    backgroundColor: "#F2F5F8",
-    paddingVertical: 10,
-    borderRadius: 24,
+    backgroundColor: "#EFF4F8",
+    borderRadius: 8,
+    paddingVertical: 6,
     alignItems: "center",
     justifyContent: "center",
-    marginHorizontal: 16,
+    width: "100%",
   },
   checkBalanceBtnText: {
-    fontSize: 13,
-    fontWeight: "700",
+    fontSize: 12,
+    fontWeight: "600",
     color: "#1E2022",
   },
   balanceDisplayContainer: {
-    backgroundColor: "#FFFFFF",
-    paddingVertical: 10,
+    backgroundColor: "#EFF4F8",
+    borderRadius: 8,
+    paddingVertical: 6,
     alignItems: "center",
     justifyContent: "center",
-    marginHorizontal: 16,
+    width: "100%",
   },
   balanceAmountText: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#1E2022",
-  },
-  upiLiteIconBox: {
-    backgroundColor: "#FFBF00",
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: "center",
-    justifyContent: "center",
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#000",
   },
 
-  // --- DOTTED GRADIENT CARDS ---
+  /* --- RESIZED DOTTED BLUE CARDS --- */
   accountCardDottedBlue: {
-    width: 140,
-    height: 130,
+    width: 132,
+    height: 104,
     borderRadius: 16,
-    overflow: "hidden",
     borderWidth: 1.5,
-    borderColor: "#D2E3ED",
     borderStyle: "dashed",
+    borderColor: "#A3D5F7",
+    overflow: "hidden",
   },
   gradientCardInner: {
     flex: 1,
-    padding: 14,
+    padding: 10,
     justifyContent: "space-between",
   },
   dottedCardBadgeRow: {
-    flexDirection: "row",
-    justifyContent: "flex-start",
+    alignItems: "flex-end",
   },
   blueCircleBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     backgroundColor: "#00BAF2",
-    alignItems: "center",
     justifyContent: "center",
+    alignItems: "center",
   },
   dottedCardTextContainer: {
     marginTop: -4,
@@ -1075,76 +1062,65 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   gradientCardBottomIcon: {
-    alignSelf: "center",
-    marginTop: 6,
+    alignItems: "flex-end",
   },
   mockPostpaidCard: {
-    width: 38,
-    height: 24,
+    width: 32,
+    height: 20,
     backgroundColor: "#002970",
-    borderRadius: 6,
-    alignItems: "center",
+    borderRadius: 4,
     justifyContent: "center",
+    alignItems: "center",
   },
   mockPostpaidText: {
     color: "#FFF",
-    fontSize: 12,
-    fontWeight: "800",
+    fontSize: 10,
+    fontWeight: "bold",
   },
   mockPocketContainer: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    borderRadius: 4,
+    gap: 2,
   },
   mockPocketText: {
-    fontSize: 12,
+    fontSize: 10,
+    fontWeight: "bold",
     color: "#00BAF2",
-    fontWeight: "800",
   },
   mockBankRow: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    borderRadius: 4,
+    gap: 4,
   },
 
-  // --- PORTFOLIO CAROUSEL ---
+  /* --- RESIZED PORTFOLIO CARDS --- */
   portfolioCarousel: {
-    marginBottom: 20,
+    paddingLeft: 20,
   },
   portfolioContainer: {
-    paddingHorizontal: 16,
+    paddingRight: 40,
     gap: 12,
   },
   portfolioCard: {
-    flexDirection: "row",
-    alignItems: "center",
+    width: 180,
+    height: 64,
     backgroundColor: "#FFFFFF",
     borderRadius: 12,
-    padding: 14,
-    paddingRight: 20,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: "#ECEEF0",
-    width: 210,
-    height: 64,
+    borderColor: "#EEF2F6",
+    gap: 12,
   },
   portfolioIconBox: {
-    marginRight: 12,
-    backgroundColor: "#FFFFFF",
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#F7F9FC",
     justifyContent: "center",
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: "#ECEEF0",
+    borderColor: "#EEF2F6",
   },
   portfolioTitle: {
     fontSize: 14,
@@ -1153,185 +1129,188 @@ const styles = StyleSheet.create({
   },
   portfolioSub: {
     fontSize: 12,
+    color: "#78828A",
     fontWeight: "500",
-    color: "#7E8A97",
-    marginTop: 2,
+    marginTop: 1,
   },
 
-  // --- HISTORY HEADER & SEARCH ---
   historyHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 16,
-    marginTop: 8,
+    paddingHorizontal: 20,
+    marginTop: 32,
     marginBottom: 16,
   },
   paymentHistoryTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "700",
     color: "#1E2022",
   },
   historyIcons: {
     flexDirection: "row",
-    gap: 20,
+    gap: 16,
   },
   headerIconButton: {
-    padding: 6,
+    padding: 2,
   },
   searchContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 16,
+    backgroundColor: "#F4F6F9",
+    borderRadius: 12,
+    marginHorizontal: 20,
+    paddingHorizontal: 12,
+    height: 46,
     marginBottom: 16,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    height: 52,
-    borderWidth: 1,
-    borderColor: "#EAEAEA",
   },
   searchIcon: {
-    marginRight: 12,
+    marginRight: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: "500",
+    fontSize: 14,
     color: "#1E2022",
-    paddingVertical: 8,
+    fontWeight: "500",
   },
-
-  // --- MONTHLY GROUPS & TRANSACTIONS ---
   monthGroupContainer: {
-    paddingHorizontal: 16,
-    marginBottom: 20,
+    marginBottom: 4,
   },
   monthHeaderContainer: {
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#F2F5F8",
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    marginBottom: 12,
+    alignItems: "center",
+    backgroundColor: "#EBF5FA",
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    width: "100%",
   },
   monthLabel: {
     fontSize: 15,
-    fontWeight: "600",
-    color: "#4E5D6C",
+    fontWeight: "700",
+    color: "#1E2022",
   },
   monthTotalContainer: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 8,
   },
   monthTotalTextWrap: {
     alignItems: "flex-end",
-    marginRight: 10,
   },
   totalLabel: {
     fontSize: 11,
+    color: "#78828A",
     fontWeight: "500",
-    color: "#7E8A97",
   },
   totalAmount: {
-    fontSize: 15,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "700",
     color: "#1E2022",
-    marginTop: -2,
   },
   monthChevronBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#D9EFFC",
     justifyContent: "center",
+    alignItems: "center",
   },
   transactionCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F4F6F9",
   },
   txnRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
   },
   txnLeft: {
     flexDirection: "row",
-    alignItems: "center",
     flex: 1,
+    gap: 14,
   },
   avatarCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: "center",
-    marginRight: 14,
+    alignItems: "center",
+  },
+  garmentIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#FEF1C9",
+    justifyContent: "center",
+    alignItems: "center",
   },
   avatarText: {
-    fontSize: 17,
-    fontWeight: "800",
+    fontSize: 16,
+    fontWeight: "700",
   },
   txnDetails: {
     flex: 1,
+    justifyContent: "center",
   },
   txnMerchant: {
     fontSize: 16,
     fontWeight: "700",
     color: "#1E2022",
+    lineHeight: 20,
   },
   txnSub: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#78909C",
+    fontSize: 12,
+    color: "#78828A",
     marginTop: 2,
+    fontWeight: "500",
   },
   txnBadge: {
-    marginTop: 8,
     flexDirection: "row",
+    marginTop: 6,
   },
   badgePill: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 20,
   },
   badgeTransfer: {
-    backgroundColor: "#EEF7F0",
+    backgroundColor: "#E6F7ED",
+  },
+  badgeSuccess: {
+    backgroundColor: "#E6F7ED",
+  },
+  badgeFailed: {
+    backgroundColor: "#FCE8E6",
   },
   txnBadgeText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "600",
     color: "#14AE5C",
   },
-  badgeFailed: {
-    backgroundColor: "#FFEBEE",
+  txnBadgeTextSuccess: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#14AE5C",
+    marginLeft: 4,
   },
   txnBadgeTextFailed: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "600",
     color: "#D32F2F",
   },
-  badgeSuccess: {
-    backgroundColor: "#EBF9F1",
-  },
-  txnBadgeTextSuccess: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#14AE5C",
-  },
   txnRight: {
     alignItems: "flex-end",
+    justifyContent: "flex-start",
+    paddingTop: 2,
   },
   txnAmount: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "700",
     color: "#1E2022",
   },
@@ -1340,198 +1319,200 @@ const styles = StyleSheet.create({
   },
   txnAmountStrikethrough: {
     textDecorationLine: "line-through",
-    color: "#7E8A97",
+    color: "#78828A",
   },
   failedStatusText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "700",
     color: "#D32F2F",
-    marginTop: 4,
+    marginTop: 2,
   },
   txnFromRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 6,
+    marginTop: 4,
   },
   fromLabel: {
     fontSize: 12,
+    color: "#78828A",
     fontWeight: "500",
-    color: "#7E8A97",
   },
   fromBankLogo: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+    width: 14,
+    height: 14,
     resizeMode: "contain",
-    marginLeft: 6,
+    marginLeft: 4,
   },
-
-  // --- EMPTY STATE ---
+  brandFooter: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 32,
+    gap: 6,
+  },
+  brandFooterText: {
+    fontSize: 14,
+    fontWeight: "bold",
+    color: "#002970",
+  },
+  brandFooterDivider: {
+    fontSize: 14,
+    color: "#B0B8BF",
+  },
+  brandFooterSub: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#78828A",
+  },
   empty: {
     alignItems: "center",
     justifyContent: "center",
-    padding: 40,
+    paddingVertical: 40,
+    paddingHorizontal: 20,
   },
   emptyText: {
-    fontSize: 18,
-    fontWeight: "800",
+    fontSize: 16,
+    fontWeight: "700",
     color: "#1E2022",
   },
   emptySub: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: "#7E8A97",
+    fontSize: 13,
+    color: "#78828A",
     textAlign: "center",
-    marginTop: 8,
+    marginTop: 4,
   },
-
-  // --- UPI PIN MODAL ---
   upiModalContainer: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(0,0,0,0.4)",
     justifyContent: "flex-end",
   },
   upiPinScreen: {
     backgroundColor: "#FFF",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingBottom: 20,
   },
   upiHeaderSection: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: 24,
+    padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: "#EAEAEA",
+    borderBottomColor: "#EEE",
   },
   upiBankHeader: {
     flex: 1,
   },
   upiBankName: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#1E2022",
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#111",
   },
   upiAccountInfo: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: "#7E8A97",
-    marginTop: 4,
+    fontSize: 12,
+    color: "#666",
+    marginTop: 2,
   },
   upiSbiLogo: {
-    width: 40,
-    height: 40,
+    width: 30,
+    height: 30,
     resizeMode: "contain",
   },
   upiBodySection: {
     alignItems: "center",
-    paddingVertical: 36,
+    paddingVertical: 30,
   },
   upiPinTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#4E5D6C",
-    letterSpacing: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#444",
+    letterSpacing: 0.5,
   },
   upiDotsContainer: {
     flexDirection: "row",
     gap: 16,
-    marginTop: 24,
+    marginTop: 20,
   },
   upiDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: "#B0BEC5",
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: "#CCC",
+    backgroundColor: "transparent",
   },
   upiDotFilled: {
-    backgroundColor: "#1E2022",
-    borderColor: "#1E2022",
+    backgroundColor: "#111",
+    borderColor: "#111",
   },
   upiErrorText: {
-    fontSize: 15,
     color: "#D32F2F",
-    fontWeight: "600",
-    marginTop: 24,
+    fontSize: 13,
+    marginTop: 16,
+    fontWeight: "500",
   },
   upiNumpadSection: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 10,
   },
   upiNumpadRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 16,
+    marginVertical: 4,
   },
   upiNumKey: {
     flex: 1,
-    height: 60,
+    height: 54,
     justifyContent: "center",
     alignItems: "center",
-    marginHorizontal: 8,
-    borderRadius: 16,
-    backgroundColor: "#F5F6F8",
+    marginHorizontal: 4,
+    borderRadius: 8,
+    backgroundColor: "#F5F7FA",
   },
   upiNumText: {
-    fontSize: 26,
-    fontWeight: "700",
-    color: "#1E2022",
+    fontSize: 22,
+    fontWeight: "600",
+    color: "#111",
   },
   upiSubmitKey: {
-    backgroundColor: "#14AE5C",
+    backgroundColor: "#00BAF2",
   },
-
-  // --- FILTER MODAL ---
   filterModalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(0,0,0,0.3)",
     justifyContent: "center",
     alignItems: "center",
   },
   filterModalContainer: {
-    width: width * 0.85,
+    width: width * 0.8,
     backgroundColor: "#FFF",
-    borderRadius: 24,
-    padding: 24,
+    borderRadius: 16,
+    padding: 20,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#1E2022",
-    marginBottom: 20,
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#111",
+    marginBottom: 16,
   },
   filterOptionsContainer: {
-    gap: 12,
+    gap: 10,
   },
   filterOption: {
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    backgroundColor: "#F5F6F8",
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: "#F5F7FA",
   },
   filterOptionActive: {
-    backgroundColor: "#EDF5FC",
-    borderWidth: 1.5,
-    borderColor: "#00BAF2",
+    backgroundColor: "#E6F7ED",
   },
   filterOptionText: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#4E5D6C",
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#444",
   },
   filterOptionTextActive: {
     color: "#00BAF2",
     fontWeight: "700",
-  },
-  modalCloseBtn: {
-    marginTop: 24,
-    alignItems: "center",
-    paddingVertical: 14,
-  },
-  modalCloseText: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#00BAF2",
   },
 });

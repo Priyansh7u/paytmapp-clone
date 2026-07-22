@@ -18,7 +18,7 @@ export default function PaymentSettingsScreen() {
   // --- STATE ---
   const [upiId, setUpiId] = useState("9870379631@fam");
   const [bankName] = useState("Union Bank Of India");
-  const [accountNumber] = useState("XXXX XXXX 3048");
+  const [accountNumber] = useState("XXXX XXXX 2354");
   const [accountHolder] = useState("Priyanshu");
 
   // Load actual user data if available

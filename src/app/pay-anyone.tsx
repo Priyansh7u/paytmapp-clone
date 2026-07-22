@@ -32,14 +32,14 @@ interface SuggestionItem {
 
 // --- Static Data to clone the 'Suggestions' UI exactly ---
 const SUGGESTIONS: SuggestionItem[] = [
-  { id: "s1", name: "Naveen\nKumar", initials: "NK", color: "#B2EBF2" },
-  { id: "s2", name: "Nitin", initials: "N", color: "#FFCDD2" },
+  { id: "s1", name: "Savi\nKundu", initials: "SK", color: "#B2EBF2" },
+  { id: "s2", name: "vivek", initials: "V", color: "#FFCDD2" },
   { id: "s3", name: "Kuldeep\nKumar", initials: "KK", color: "#C8E6C9" },
-  { id: "s4", name: "Nittu", icon: "storefront", color: "#E0F7FA" },
-  { id: "s5", name: "Ajit Sharma", initials: "AS", color: "#E6EE9C" },
-  { id: "s6", name: "Mr Arnav", initials: "MA", color: "#FFEBEE" },
-  { id: "s7", name: "Sanjjya\nJaiswal", initials: "SJ", color: "#E1BEE7" },
-  { id: "s8", name: "Gagan Ss\nJagridhan", initials: "GJ", color: "#F3E5F5" },
+  { id: "s4", name: "Mukul", icon: "storefront", color: "#E0F7FA" },
+  { id: "s5", name: "Harsh Chaudhary", initials: "HC", color: "#E6EE9C" },
+  { id: "s6", name: "Ayan Mishra", initials: "AM", color: "#FFEBEE" },
+  { id: "s7", name: "Nitesh\nDalal", initials: "ND", color: "#E1BEE7" },
+  { id: "s8", name: "Harshit\nDalal", initials: "HD", color: "#F3E5F5" },
 ];
 
 export default function PayAnyoneScreen() {

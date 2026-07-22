@@ -34,28 +34,28 @@ const QUICK_AMOUNTS = [500, 1000, 2000, 5000];
 const PAYMENT_OPTIONS = [
   {
     id: "paytm",
-    name: "Paytm Bank – XX 1234",
+    name: "Google Play",
     subtitle: "Check Balance",
     logoUrl:
-      "https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Paytm_Logo_%28standalone%29.svg/2560px-Paytm_Logo_%28standalone%29.svg.png",
+      "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSE0LonqxLzL0oi8vBy-FgcUKfhxZ12rnqEpcXaOeFJtQ&s",
   },
   {
     id: "sbi",
-    name: "State Bank of India – XX 5678",
+    name: "State Bank of India – XXXX5678",
     subtitle: "UPI",
     logoUrl:
       "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ9Y3SN6OJJHBTsHrHIZgTq8ei2IDlj2Qf5wGjqhHa1XA&s=10", // Generic UPI placeholder
   },
   {
     id: "hdfc",
-    name: "HDFC Bank – XX 9012",
+    name: "HDFC Bank – XXXX9012",
     subtitle: "Debit Card",
     logoUrl:
       "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS-UE-qeibjYj2WrpviJbHvJQ1PGMj0--lthIVTt_8-dA&s=10", // Generic Bank placeholder
   },
   {
     id: "icici",
-    name: "ICICI Bank – XX 3456",
+    name: "ICICI Bank – XXXX3456",
     subtitle: "Debit Card",
     logoUrl:
       "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS7Ws2PS0581jGUsqtD2gttsN91HV-HL0tdRSjt7qtFuw&s=10", // Generic Bank placeholder
@@ -118,7 +118,7 @@ export default function AddMoneyScreen() {
         utr,
         type: "CREDIT",
         paymentMethod: "UPI",
-        accountNumber: "XXXXXX1234",
+        accountNumber: "XXXXXX2354",
         note: "Wallet Top-up",
       });
 

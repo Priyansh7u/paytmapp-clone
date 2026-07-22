@@ -7,11 +7,60 @@ export interface Contact {
 }
 
 export const DUMMY_CONTACTS: Contact[] = [
-  { id: "1", name: "Rahul Sharma", phone: "+919876543210", upiId: "rahul@paytm", bankName: "State Bank of India" },
-  { id: "2", name: "Priya Singh", phone: "+919876543211", upiId: "priya.singh@upi", bankName: "HDFC Bank" },
-  { id: "3", name: "Amit Kumar", phone: "+919876543212", upiId: "amit.k@icici", bankName: "ICICI Bank" },
-  { id: "4", name: "Sneha Patel", phone: "+919876543213", upiId: "sneha@axis", bankName: "Axis Bank" },
-  { id: "5", name: "Vikram Rathore", phone: "+919876543214", upiId: "vikram.r@upi", bankName: "Bank of Baroda" },
-  { id: "6", name: "Anjali Mehta", phone: "+919876543215", upiId: "anjali.m@upi", bankName: "Punjab National Bank" },
-  { id: "7", name: "Karan Johar", phone: "+919876543216", upiId: "karan.j@upi", bankName: "Canara Bank" },
+  {
+    id: "s1",
+    name: "Savi Kundu",
+    phone: "+919876543220",
+    upiId: "savi.kundu@paytm",
+    bankName: "Paytm Payments Bank",
+  },
+  {
+    id: "s2",
+    name: "Vivek Sharma",
+    phone: "+919876543221",
+    upiId: "vivek.sharma@upi",
+    bankName: "HDFC Bank",
+  },
+  {
+    id: "s3",
+    name: "Kuldeep Kumar",
+    phone: "+919876543222",
+    upiId: "kuldeep.k@icici",
+    bankName: "ICICI Bank",
+  },
+  {
+    id: "s4",
+    name: "Mukul Garments",
+    phone: "+919876543223",
+    upiId: "mukul.store@paytm",
+    bankName: "Paytm Payments Bank",
+  },
+  {
+    id: "s5",
+    name: "Harsh Chaudhary",
+    phone: "+919876543224",
+    upiId: "harsh.c@axis",
+    bankName: "Axis Bank",
+  },
+  {
+    id: "s6",
+    name: "Ayan Mishra",
+    phone: "+919876543225",
+    upiId: "ayan.mishra@upi",
+    bankName: "Bank of Baroda",
+  },
+  {
+    id: "s7",
+    name: "Nitesh Dalal",
+    phone: "+919876543226",
+    upiId: "nitesh.dalal@pnb",
+    bankName: "Punjab National Bank",
+  },
+  {
+    id: "s8",
+    name: "Harshit Dalal",
+    phone: "+919876543227",
+    upiId: "harshit.dalal@canara",
+    bankName: "Canara Bank",
+  },
 ];

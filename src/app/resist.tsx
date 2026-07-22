@@ -329,8 +329,8 @@ export default function ResistScreen() {
             <View style={styles.tagRow}>
               {/* ✅ FIXED: Replaced card emoji with online icon link */}
               <TagPill
-                text="Shopping"
-                iconUri="https://cdn-icons-png.flaticon.com/512/263/263142.png"
+                text="Add Tag"
+                iconUri="https://i.ibb.co/dsYtMyXQ/image-removebg-preview.png"
               />
               <TouchableOpacity>
                 <Text style={styles.editLabel}>Edit</Text>

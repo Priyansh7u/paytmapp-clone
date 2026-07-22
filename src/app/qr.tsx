@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
     Alert,
     Animated,
+    Dimensions,
     Easing,
     KeyboardAvoidingView,
     Platform,
@@ -20,37 +21,100 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getMerchantInfo } from "../services/merchantService";
 
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+
 // ==========================================
-// UI COMPONENT
+// CLEAN & ULTRA-SMOOTH PERIMETER LASER SCANNER
 // ==========================================
-const AnimatedGlowBorder = ({ children }: { children: React.ReactNode }) => {
-  const rotateAnim = useRef(new Animated.Value(0)).current;
+const PremiumEdgeScanner = ({ children }: { children: React.ReactNode }) => {
+  const moveAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.loop(
-      Animated.timing(rotateAnim, {
+      Animated.timing(moveAnim, {
         toValue: 1,
-        duration: 2000,
-        easing: Easing.linear,
+        duration: 1300, // Fast, ultra-sleek perimeter loop
+        easing: Easing.bezier(0.4, 0.0, 0.2, 1),
         useNativeDriver: true,
       }),
     ).start();
-  }, [rotateAnim]);
+  }, [moveAnim]);
 
-  const rotateInterpolation = rotateAnim.interpolate({
+  // Synchronized translations across all four edges
+  const topX = moveAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ["0deg", "360deg"],
+    outputRange: [-SCREEN_WIDTH * 0.7, SCREEN_WIDTH],
+  });
+  const rightY = moveAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-SCREEN_HEIGHT * 0.5, SCREEN_HEIGHT],
+  });
+  const bottomX = moveAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [SCREEN_WIDTH, -SCREEN_WIDTH * 0.7],
+  });
+  const leftY = moveAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [SCREEN_HEIGHT, -SCREEN_HEIGHT * 0.5],
+  });
+
+  // Seamless opacity fading when reaching screen boundaries
+  const trailOpacity = moveAnim.interpolate({
+    inputRange: [0, 0.08, 0.92, 1],
+    outputRange: [0, 1, 1, 0],
   });
 
   return (
-    <View style={styles.glowContainer}>
-      <Animated.View
-        style={[
-          styles.glowBorder,
-          { transform: [{ rotate: rotateInterpolation }] },
-        ]}
-      />
-      <View style={styles.staticFrame} />
+    <View style={styles.glowWrapper}>
+      {/* Top Edge Laser Track */}
+      <View style={[styles.trackHorizontal, { top: 0 }]}>
+        <Animated.View
+          style={[
+            styles.laserHorizontal,
+            { transform: [{ translateX: topX }], opacity: trailOpacity },
+          ]}
+        >
+          <View style={styles.laserCoreHorizontal} />
+        </Animated.View>
+      </View>
+
+      {/* Right Edge Laser Track */}
+      <View style={[styles.trackVertical, { right: 0 }]}>
+        <Animated.View
+          style={[
+            styles.laserVertical,
+            { transform: [{ translateY: rightY }], opacity: trailOpacity },
+          ]}
+        >
+          <View style={styles.laserCoreVertical} />
+        </Animated.View>
+      </View>
+
+      {/* Bottom Edge Laser Track */}
+      <View style={[styles.trackHorizontal, { bottom: 0 }]}>
+        <Animated.View
+          style={[
+            styles.laserHorizontal,
+            { transform: [{ translateX: bottomX }], opacity: trailOpacity },
+          ]}
+        >
+          <View style={styles.laserCoreHorizontal} />
+        </Animated.View>
+      </View>
+
+      {/* Left Edge Laser Track */}
+      <View style={[styles.trackVertical, { left: 0 }]}>
+        <Animated.View
+          style={[
+            styles.laserVertical,
+            { transform: [{ translateY: leftY }], opacity: trailOpacity },
+          ]}
+        >
+          <View style={styles.laserCoreVertical} />
+        </Animated.View>
+      </View>
+
+      {/* Main UI Overlay */}
       {children}
     </View>
   );
@@ -190,7 +254,7 @@ export default function QRScreen() {
             pathname: "/payment",
             params: {
               ...payment,
-              merchantInfo: JSON.stringify(merchantInfo), // Passes string URLs
+              merchantInfo: JSON.stringify(merchantInfo),
             },
           });
         }, 300);
@@ -275,6 +339,7 @@ export default function QRScreen() {
 
   return (
     <View style={styles.container}>
+      {/* CAMERA VIEW */}
       <CameraView
         style={StyleSheet.absoluteFill}
         barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
@@ -284,69 +349,74 @@ export default function QRScreen() {
         animateShutter={false}
       />
 
-      <SafeAreaView style={styles.overlayContainer} edges={["top", "bottom"]}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={styles.backBtn}
-          >
-            <MaterialIcons name="arrow-back" size={28} color="white" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Scan any QR code</Text>
-          <View style={{ width: 44 }} />
-        </View>
-
-        <View style={styles.frameWrapper}>
-          <AnimatedGlowBorder>
-            <View style={styles.frameCenter} />
-          </AnimatedGlowBorder>
-        </View>
-
-        <View style={styles.bottomSection}>
-          <View style={styles.bottomToolbar}>
+      {/* EDGE SCANNER OVERLAY */}
+      <PremiumEdgeScanner>
+        <SafeAreaView style={styles.overlayContainer} edges={["top", "bottom"]}>
+          {/* HEADER */}
+          <View style={styles.header}>
             <TouchableOpacity
-              style={styles.torchBtn}
-              onPress={() => setTorchOn(!torchOn)}
+              onPress={() => router.back()}
+              style={styles.backBtn}
+              activeOpacity={0.7}
             >
-              <MaterialIcons
-                name={torchOn ? "highlight" : "flashlight-on"}
-                size={26}
-                color="black"
-              />
+              <MaterialIcons name="arrow-back" size={28} color="white" />
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.galleryBtn}
-              onPress={handlePickImage}
-            >
-              <MaterialIcons name="image" size={26} color="white" />
-            </TouchableOpacity>
+            <Text style={styles.headerTitle}>Scan any QR code</Text>
           </View>
 
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-          >
-            <View style={styles.searchBar}>
-              <TouchableOpacity onPress={handleSearchSubmit}>
+          {/* CLEAR CAMERA VIEWPORT */}
+          <View style={styles.frameWrapper} />
+
+          {/* CONTROLS & SEARCH BAR */}
+          <View style={styles.bottomSection}>
+            <View style={styles.bottomToolbar}>
+              <TouchableOpacity
+                style={styles.torchBtn}
+                onPress={() => setTorchOn(!torchOn)}
+                activeOpacity={0.8}
+              >
                 <MaterialIcons
-                  name="search"
+                  name={torchOn ? "highlight" : "flashlight-on"}
                   size={26}
-                  color="#333"
-                  style={{ marginHorizontal: 12 }}
+                  color="black"
                 />
               </TouchableOpacity>
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Enter Mob. Number, UPI ID or Name"
-                placeholderTextColor="#888"
-                value={searchText}
-                onChangeText={setSearchText}
-                returnKeyType="search"
-                onSubmitEditing={handleSearchSubmit}
-              />
+
+              <TouchableOpacity
+                style={styles.galleryBtn}
+                onPress={handlePickImage}
+                activeOpacity={0.8}
+              >
+                <MaterialIcons name="image" size={26} color="white" />
+              </TouchableOpacity>
             </View>
-          </KeyboardAvoidingView>
-        </View>
-      </SafeAreaView>
+
+            <KeyboardAvoidingView
+              behavior={Platform.OS === "ios" ? "padding" : "height"}
+            >
+              <View style={styles.searchBar}>
+                <TouchableOpacity onPress={handleSearchSubmit}>
+                  <MaterialIcons
+                    name="search"
+                    size={26}
+                    color="#111"
+                    style={{ marginLeft: 16, marginRight: 8 }}
+                  />
+                </TouchableOpacity>
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="Enter Mob. Number or Name"
+                  placeholderTextColor="#666"
+                  value={searchText}
+                  onChangeText={setSearchText}
+                  returnKeyType="search"
+                  onSubmitEditing={handleSearchSubmit}
+                />
+              </View>
+            </KeyboardAvoidingView>
+          </View>
+        </SafeAreaView>
+      </PremiumEdgeScanner>
     </View>
   );
 }
@@ -354,13 +424,8 @@ export default function QRScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "black" },
   overlayContainer: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
+    flex: 1,
     justifyContent: "space-between",
-    paddingBottom: 20,
     zIndex: 2,
   },
   center: {
@@ -379,84 +444,141 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   btnText: { color: "#000", fontWeight: "700" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-  },
-  backBtn: { padding: 8 },
-  headerTitle: { color: "white", fontSize: 24, fontWeight: "bold" },
-  frameWrapper: { flex: 1, justifyContent: "center", alignItems: "center" },
-  frameCenter: { width: 260, height: 260 },
-  glowContainer: {
-    width: 270,
-    height: 270,
-    justifyContent: "center",
-    alignItems: "center",
+
+  /* ==================================
+     EDGE GLOW STYLES
+  ====================================*/
+  glowWrapper: {
+    flex: 1,
     position: "relative",
   },
-  glowBorder: {
+  trackHorizontal: {
     position: "absolute",
-    width: 270,
-    height: 270,
-    borderRadius: 135,
-    borderWidth: 3,
-    borderColor: "transparent",
-    borderTopColor: "#00BAF2",
-    borderBottomColor: "#00BAF2",
+    left: 0,
+    right: 0,
+    height: 4,
+    zIndex: 10,
+  },
+  trackVertical: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: 4,
+    zIndex: 10,
+  },
+
+  /* Horizontal Glowing Laser */
+  laserHorizontal: {
+    width: SCREEN_WIDTH * 0.6,
+    height: 4,
+    backgroundColor: "rgba(0, 186, 242, 0.95)",
+    justifyContent: "center",
+    alignItems: "center",
     shadowColor: "#00BAF2",
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 1,
-    shadowRadius: 15,
+    shadowRadius: 18,
+    elevation: 16,
   },
-  staticFrame: {
-    position: "absolute",
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.2)",
+
+  /* Vertical Glowing Laser */
+  laserVertical: {
+    width: 4,
+    height: SCREEN_HEIGHT * 0.4,
+    backgroundColor: "rgba(0, 186, 242, 0.95)",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#00BAF2",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 18,
+    elevation: 16,
   },
-  bottomSection: { paddingHorizontal: 20, paddingBottom: 10 },
+
+  /* Bright Center Line Cores */
+  laserCoreHorizontal: {
+    width: "80%",
+    height: 2,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 2,
+  },
+  laserCoreVertical: {
+    height: "80%",
+    width: 2,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 2,
+  },
+
+  /* HEADER */
+  header: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    alignItems: "flex-start",
+    marginTop: Platform.OS === "android" ? 15 : 0,
+  },
+  backBtn: {
+    paddingVertical: 6,
+    paddingRight: 12,
+  },
+  headerTitle: {
+    color: "white",
+    fontSize: 26,
+    fontWeight: "700",
+    marginTop: 12,
+    letterSpacing: -0.2,
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+
+  frameWrapper: {
+    flex: 1,
+  },
+
+  /* BOTTOM CONTROLS & SEARCH BAR */
+  bottomSection: {
+    paddingHorizontal: 16,
+    paddingBottom: Platform.OS === "ios" ? 10 : 30,
+  },
   bottomToolbar: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingHorizontal: 10,
-    marginBottom: 25,
+    paddingHorizontal: 8,
+    marginBottom: 20,
   },
   torchBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "white",
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
+    elevation: 8,
     shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 5,
+    shadowOpacity: 0.35,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
   },
   galleryBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.4)",
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.25)",
   },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "white",
+    backgroundColor: "#FFFFFF",
     borderRadius: 30,
-    height: 60,
+    height: 56,
     shadowColor: "#000",
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.25,
     shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
     elevation: 10,
   },
   searchInput: {
@@ -465,5 +587,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#000",
     paddingRight: 20,
+    fontWeight: "500",
   },
 });

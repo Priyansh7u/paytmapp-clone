@@ -2,18 +2,18 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
-    Alert,
-    Animated,
-    Dimensions,
-    Easing,
-    Image,
-    Modal,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    Vibration,
-    View,
+  Alert,
+  Animated,
+  Dimensions,
+  Easing,
+  Image,
+  Modal,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  Vibration,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -150,7 +150,7 @@ export default function UpiPinScreen() {
       pulseAnim.stopAnimation();
       setShowBiometric(false);
       verifyPin(pin); // Trigger actual backend logic
-    }, 5000);
+    }, 2500);
   };
 
   // --- YOUR EXACT BACKEND ALGORITHM (STRICTLY UNTOUCHED) ---
@@ -318,7 +318,7 @@ export default function UpiPinScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.bankName}>Union Bank of India</Text>
-          <Text style={styles.accountNumber}>XXX</Text>
+          <Text style={styles.accountNumber}>XXX2354</Text>
         </View>
         <Image
           source={{

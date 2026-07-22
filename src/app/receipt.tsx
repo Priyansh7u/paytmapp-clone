@@ -284,7 +284,7 @@ export default function ReceiptScreen() {
 
           {/* ✅ AESTHETIC SUBTITLE ON THE SHARED IMAGE */}
           <Text style={styles.sharedSubtitle}>
-            DO NOT SHARE UP PIN FOR THIS TRANSACTION
+            DO NOT SHARE UPI PIN FOR THIS TRANSACTION
           </Text>
         </ViewShot>
 

@@ -28,6 +28,13 @@ export const MERCHANT_REGISTRY: Record<string, MerchantInfo> = {
     type: "wallet",
     displayName: "Paytm",
   },
+  "@ptys": {
+    logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRqY5rqOZ0G0FUGDTuiHKbQur54ifj-KDyC2-y2sLnswQ&s=10",
+    brandColor: "#00BAF2",
+    verified: false,
+    type: "wallet",
+    displayName: "Paytm",
+  },
   "@phonepe": {
     logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQUaGx80w4ExQsN4PyJBMIbAhHcW2sv9b2a-LElFGu_Aw&s=10",
     brandColor: "#5F259F",
@@ -42,19 +49,33 @@ export const MERCHANT_REGISTRY: Record<string, MerchantInfo> = {
     type: "wallet",
     displayName: "Google Pay",
   },
-  "@okicici": {
+  "@icici": {
     logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS7Ws2PS0581jGUsqtD2gttsN91HV-HL0tdRSjt7qtFuw&s=10",
     brandColor: "#4285F4",
     verified: false,
     type: "wallet",
     displayName: "Google Pay (ICICI)",
   },
-  "@oksbi": {
+  "@pnb": {
+    logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ7_tvUV3eSCkGqSYgGM4oAbvF1T7fE5L7SxHbHtI6Dfg&s=10",
+    brandColor: "#4285F4",
+    verified: false,
+    type: "wallet",
+    displayName: "Google Pay (PNB)",
+  },
+  "@sbi": {
     logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQT3Tk0eKEclhCBCgyhA932EPZs9C3vPVsP0KtixZtbIA&s=10",
     brandColor: "#4285F4",
     verified: false,
     type: "wallet",
     displayName: "Google Pay (SBI)",
+  },
+  "@okhdfcbank": {
+    logo: "https://companieslogo.com/img/orig/HDB-bb6241fe.png?t=1720244492",
+    brandColor: "#4285F4",
+    verified: false,
+    type: "wallet",
+    displayName: "Google Pay (HDFC)",
   },
   "@airtel": {
     logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRT_E4ha7_2dI9xhzMj4ZjEKbG81K3rSw2to2W3jez-Wg&s=10",
@@ -171,12 +192,26 @@ export const BANKS: Record<string, MerchantInfo> = {
     type: "bank",
     displayName: "Indian Bank",
   },
-  "@axl": {
+  "@okbizaxis": {
     logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBGNf4IvYHOIHiC49ZQAr3ePyMtPXuynRwIGzeVONpdA&s=10",
     brandColor: "#7A2B8C",
     verified: false,
     type: "bank",
     displayName: "Axis Bank",
+  },
+  "@unionbankofindia": {
+    logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTTQASHyp9fPnRYB1mhY2fOn3Rsks9vJj2ch5T3H-zu8w&s=10",
+    brandColor: "#7A2B8C",
+    verified: false,
+    type: "bank",
+    displayName: "Union Bank of India",
+  },
+  "@nyes": {
+    logo: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTFAfodFObIZj_ARtRCZ-mjTAeVwgLQuzU4gBWnSKdcjw&s=10",
+    brandColor: "#7A2B8C",
+    verified: false,
+    type: "bank",
+    displayName: "Navi",
   },
 };
 
