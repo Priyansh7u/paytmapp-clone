@@ -20,7 +20,7 @@ export default function UpdateScreen() {
         */}
         <Image
           source={{
-            uri: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSLBNm_zg-YxlOdt4EvBdfiMPxqnUVSFu31hAgSWsp1oA&s=10",
+            uri: "https://i.ibb.co/6Rz1H7pb/Chat-GPT-Image-Jul-15-2026-06-31-55-PM-removebg-preview.png",
           }}
           style={styles.illustration}
           resizeMode="contain"

@@ -228,7 +228,7 @@ export default function PaymentScreen() {
             contentContainerStyle={styles.pillsContainer}
           >
             <TouchableOpacity style={styles.pill}>
-              <Text style={styles.pillText}>🪙 Investment</Text>
+              <Text style={styles.pillText}> Investment</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.pill}>
               <Text style={styles.pillText}>💰 EMI and Loans</Text>

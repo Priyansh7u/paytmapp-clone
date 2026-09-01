@@ -16,10 +16,10 @@ import { getUser } from "../storage/userStorage";
 
 export default function PaymentSettingsScreen() {
   // --- STATE ---
-  const [upiId, setUpiId] = useState("9870379631@fam");
+  const [upiId, setUpiId] = useState("GOGOBHAIYA");
   const [bankName] = useState("Union Bank Of India");
   const [accountNumber] = useState("XXXX XXXX 2354");
-  const [accountHolder] = useState("Priyanshu");
+  const [accountHolder] = useState("GOGOBHAIYA");
 
   // Load actual user data if available
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function PaymentSettingsScreen() {
       try {
         const user = await getUser();
         if (user) {
-          setUpiId(user.upiId || "9870379631@fam");
+          setUpiId(user.upiId || "GOGOBHAIYA");
         }
       } catch (e) {
         // Fallback to defaults

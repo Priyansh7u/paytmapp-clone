@@ -4,17 +4,17 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
 import {
-    Alert,
-    Animated,
-    Dimensions,
-    Easing,
-    Image,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Alert,
+  Animated,
+  Dimensions,
+  Easing,
+  Image,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -71,17 +71,31 @@ export default function SuccessScreen() {
   // ✅ Generate random 12-digit ref number once on component mount
   const [refNumber] = useState(() => generateRefNumber());
 
-  // --- Animation Refs ---
+  // --- Animation Refs (Existing) ---
   const tickScaleAnim = useRef(new Animated.Value(0)).current;
   const tickOpacityAnim = useRef(new Animated.Value(0)).current;
+  const tickRotationAnim = useRef(new Animated.Value(0)).current;
 
-  // ✅ FIXED: Shared Animation value for perfect Sync
+  // Shared Animation value for Processing Loop
   const processingScale = useRef(new Animated.Value(1)).current;
   const processingOpacity = useRef(new Animated.Value(1)).current;
 
   // --- Truecaller Banner Animation ---
   const truecallerSlideAnim = useRef(new Animated.Value(-200)).current;
   const truecallerFadeAnim = useRef(new Animated.Value(0)).current;
+
+  // =======================================================
+  // PAYMENT SUCCESS TRANSITION ANIMATION REFS
+  // =======================================================
+  const amountTranslateY = useRef(new Animated.Value(0)).current;
+  const processingUiOpacity = useRef(new Animated.Value(1)).current;
+  
+  // SUCCESS CHECKMARK ANIMATION REFS
+  const greenCircleScale = useRef(new Animated.Value(0)).current;
+  const greenCircleOpacity = useRef(new Animated.Value(0)).current;
+  const largeTickScale = useRef(new Animated.Value(0)).current;
+  const largeTickOpacity = useRef(new Animated.Value(0)).current;
+  // =======================================================
 
   // --- Real-time Params ---
   const {
@@ -124,32 +138,38 @@ export default function SuccessScreen() {
   const merchantInitial = displayMerchantName.charAt(0).toUpperCase();
   const notificationSaved = useRef(false);
 
-  // --- 1. GREEN TICK ANIMATION ---
+  // --- 1. GREEN TICK ANIMATION (Paytm Style) ---
   useEffect(() => {
     if (!showProcessing) {
-      Animated.parallel([
+      Animated.sequence([
         Animated.spring(tickScaleAnim, {
           toValue: 1,
           useNativeDriver: true,
           tension: 80,
           friction: 7,
         }),
-        Animated.timing(tickOpacityAnim, {
+        Animated.timing(tickRotationAnim, {
           toValue: 1,
-          duration: 300,
-          easing: Easing.out(Easing.ease),
+          duration: 400,
+          easing: Easing.out(Easing.back(1.5)),
           useNativeDriver: true,
         }),
       ]).start();
+
+      Animated.timing(tickOpacityAnim, {
+        toValue: 1,
+        duration: 200,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }).start();
     }
   }, [showProcessing]);
 
-  // --- 2. ✅ FIXED: PERFECTLY SYNCED SPLASH ANIMATIONS ---
+  // --- 2. ORIGINAL PROCESSING ANIMATION (RESTORED) ---
   useEffect(() => {
     if (showProcessing) {
       Animated.loop(
         Animated.parallel([
-          // Smooth scale pulse (No harsh jitter)
           Animated.sequence([
             Animated.timing(processingScale, {
               toValue: 1.06,
@@ -164,7 +184,6 @@ export default function SuccessScreen() {
               useNativeDriver: true,
             }),
           ]),
-          // Smooth opacity pulse (No "blinking" effect)
           Animated.sequence([
             Animated.timing(processingOpacity, {
               toValue: 0.6,
@@ -184,13 +203,93 @@ export default function SuccessScreen() {
     }
   }, [showProcessing]);
 
-  // --- 3. PROCESSING SPLASH SCREEN + TRUECALLER TRIGGER ---
+  // =======================================================
+  // 3. NEW PAYMENT SUCCESS TRANSITION SEQUENCE
+  // =======================================================
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowProcessing(false);
+    let isMounted = true;
 
-      // ✅ Show Truecaller notification immediately after processing finishes
-      setTimeout(() => {
+    const sequenceTimer = setTimeout(() => {
+      if (!isMounted) return;
+
+      Animated.sequence([
+        // Phase 2: ₹ MOVES UPWARD & Extra Processing UI Fades Out
+        Animated.parallel([
+          Animated.timing(amountTranslateY, {
+            toValue: -120, // Clean upward movement
+            duration: 650,
+            easing: Easing.inOut(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(processingUiOpacity, {
+            toValue: 0,
+            duration: 400,
+            useNativeDriver: true,
+          }),
+        ]),
+        
+        // Phase 3: GREEN SUCCESS ANIMATION (Expands from center)
+        Animated.parallel([
+          Animated.timing(greenCircleOpacity, {
+            toValue: 1,
+            duration: 100,
+            useNativeDriver: true,
+          }),
+          Animated.timing(greenCircleScale, {
+            toValue: 1,
+            duration: 500,
+            easing: Easing.out(Easing.back(1.2)),
+            useNativeDriver: true,
+          }),
+        ]),
+
+        // Phase 4: WHITE ✓ CHECKMARK (Smooth pop and bounce)
+        Animated.parallel([
+          Animated.timing(largeTickOpacity, {
+            toValue: 1,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+          Animated.sequence([
+            Animated.timing(largeTickScale, {
+              toValue: 1.15,
+              duration: 250,
+              easing: Easing.out(Easing.ease),
+              useNativeDriver: true,
+            }),
+            Animated.timing(largeTickScale, {
+              toValue: 1,
+              duration: 150,
+              easing: Easing.inOut(Easing.ease),
+              useNativeDriver: true,
+            }),
+          ]),
+        ]),
+
+        // Phase 5: Hold the final success state momentarily
+        Animated.delay(350),
+      ]).start(() => {
+        if (isMounted) {
+          // Trigger the hard switch ONLY after full smooth animation completes
+          setShowProcessing(false);
+        }
+      });
+    }, 3200); // Trigger transition after ~3.2 seconds of initial processing
+
+    return () => {
+      isMounted = false;
+      clearTimeout(sequenceTimer);
+    };
+  }, []);
+  // =======================================================
+
+  // =======================================================
+  // 4. TRUECALLER NOTIFICATION (DELAYED TRIGGER)
+  // Ensures it doesn't fire until AFTER transition finishes
+  // =======================================================
+  useEffect(() => {
+    if (!showProcessing) {
+      const tcTimer = setTimeout(() => {
         setShowTruecallerNotif(true);
         Animated.parallel([
           Animated.spring(truecallerSlideAnim, {
@@ -206,7 +305,7 @@ export default function SuccessScreen() {
           }),
         ]).start();
 
-        // Auto-dismiss Truecaller banner after 4.5 seconds
+        // Auto-dismiss Truecaller banner after 20 seconds
         setTimeout(() => {
           Animated.parallel([
             Animated.timing(truecallerSlideAnim, {
@@ -221,12 +320,13 @@ export default function SuccessScreen() {
             }),
           ]).start(() => setShowTruecallerNotif(false));
         }, 20000);
-      }, 200);
-    }, 5000);
-    return () => clearTimeout(timer);
-  }, []);
+      }, 3500); // 3.5 sec AFTER final success screen appears
 
-  // --- 4. SHARE RECEIPT FUNCTION ---
+      return () => clearTimeout(tcTimer);
+    }
+  }, [showProcessing, truecallerSlideAnim, truecallerFadeAnim]);
+
+  // --- 5. SHARE RECEIPT FUNCTION ---
   const handleShare = async () => {
     try {
       const shareMessage =
@@ -257,7 +357,7 @@ export default function SuccessScreen() {
     }
   };
 
-  // --- 5. SAVE NOTIFICATION ---
+  // --- 6. SAVE NOTIFICATION ---
   useEffect(() => {
     if (!showProcessing && !notificationSaved.current) {
       notificationSaved.current = true;
@@ -269,12 +369,16 @@ export default function SuccessScreen() {
     }
   }, [showProcessing, amount, displayMerchantName]);
 
-  // --- RENDER PROCESSING ---
+  // =======================================================
+  // RENDER PROCESSING (WITH NEW TRANSITION OVERLAY)
+  // =======================================================
   if (showProcessing) {
     return (
       <SafeAreaView style={styles.processingContainer}>
         <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-        <View style={styles.processingHeader}>
+        
+        {/* Wrapped Header in processingUiOpacity for clean fade out */}
+        <Animated.View style={[styles.processingHeader, { opacity: processingUiOpacity }]}>
           <TouchableOpacity onPress={() => router.replace("/")}>
             <MaterialIcons name="arrow-back" size={28} color="#000" />
           </TouchableOpacity>
@@ -285,10 +389,11 @@ export default function SuccessScreen() {
             style={styles.paytmLogoHeader}
           />
           <View style={{ width: 28 }} />
-        </View>
+        </Animated.View>
 
         <View style={styles.processingCard}>
-          <View style={styles.processingMerchantRow}>
+          {/* Wrapped Merchant info in processingUiOpacity for clean fade out */}
+          <Animated.View style={[styles.processingMerchantRow, { opacity: processingUiOpacity }]}>
             <View style={styles.pmCircle}>
               <Text style={styles.pmText}>{merchantInitial || "PM"}</Text>
             </View>
@@ -298,44 +403,80 @@ export default function SuccessScreen() {
               </Text>
               <Text style={styles.processingUpiId}>UPI ID : {finalUpiId}</Text>
             </View>
-          </View>
+          </Animated.View>
 
-          {/* ✅ FIXED: Perfectly synced Amount using the shared animations */}
+          {/* ₹ AMOUNT MOVES UP AND RETAINS PULSE */}
           <Animated.Text
             style={[
               styles.processingAmount,
               {
                 opacity: processingOpacity,
-                transform: [{ scale: processingScale }],
+                transform: [
+                  { translateY: amountTranslateY }, // The new smooth move up
+                  { scale: processingScale }        // The existing pulse
+                ],
               },
             ]}
           >
             ₹{amount || "50"}
           </Animated.Text>
 
-          {/* ✅ FIXED: Perfectly synced Status Text using the exact same shared animations */}
-          <Animated.Text
-            style={[
-              styles.processingStatus,
-              {
-                opacity: processingOpacity,
-                transform: [{ scale: processingScale }],
-              },
-            ]}
-          >
-            PROCESSING PAYMENT
-          </Animated.Text>
+          {/* PROCESSING PAYMENT TEXT FADES OUT */}
+          <Animated.View style={{ opacity: processingUiOpacity }}>
+            <Animated.Text
+              style={[
+                styles.processingStatus,
+                {
+                  opacity: processingOpacity,
+                  transform: [{ scale: processingScale }],
+                },
+              ]}
+            >
+              PROCESSING PAYMENT
+            </Animated.Text>
+          </Animated.View>
+
+          {/* PAYMENT SUCCESS TRANSITION ANIMATION LAYER */}
+          {/* This sits absolutely inside the processingCard without disturbing layout */}
+          <View style={styles.transitionOverlayInsideCard} pointerEvents="none">
+            
+            {/* SUCCESS GREEN CIRCLE ANIMATION */}
+            <Animated.View
+              style={[
+                styles.transitionGreenCircle,
+                {
+                  opacity: greenCircleOpacity,
+                  transform: [{ scale: greenCircleScale }],
+                }
+              ]}
+            />
+            
+            {/* SUCCESS CHECKMARK ANIMATION */}
+            <Animated.Text
+              style={[
+                styles.transitionLargeTick,
+                {
+                  opacity: largeTickOpacity,
+                  transform: [{ scale: largeTickScale }],
+                }
+              ]}
+            >
+              ✓
+            </Animated.Text>
+          </View>
         </View>
-        <View style={styles.processingFooter}>
+
+        {/* Wrapped Footer in processingUiOpacity for clean fade out */}
+        <Animated.View style={[styles.processingFooter, { opacity: processingUiOpacity }]}>
           <Text style={styles.poweredText}>Paytm</Text>
           <Text style={styles.poweredSmall}> | Powered by </Text>
           <Text style={styles.upiBold}>UPI</Text>
-        </View>
+        </Animated.View>
       </SafeAreaView>
     );
   }
 
-  // ✅ Main Success UI with Truecaller Overlay
+  // ✅ FINAL SUCCESS UI (REMAINS EXACTLY AS IT IS)
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#F2FAFF" />
@@ -356,7 +497,7 @@ export default function SuccessScreen() {
           <View style={styles.truecallerHeader}>
             <Image
               source={{
-                uri: "#",
+                uri: "https://play-lh.googleusercontent.com/CP2sdJdYZfLcxAVxHWdJ6HMDysbHU6ORtQx4Rw_5L_D-TjFQh2d4NVSljKJ8HMvT4A",
               }}
               style={styles.truecallerImageLogo}
             />
@@ -389,7 +530,7 @@ export default function SuccessScreen() {
 
           {/* White Body */}
           <View style={styles.truecallerBody}>
-            {/* Bank Row (You put your URL logo here) */}
+            {/* Bank Row */}
             <View style={styles.tcRow}>
               <Image
                 source={{
@@ -419,7 +560,6 @@ export default function SuccessScreen() {
               <TouchableOpacity
                 style={styles.tcActionBtn}
                 onPress={() => {
-                  // Close the notification and mark as read
                   Animated.parallel([
                     Animated.timing(truecallerSlideAnim, {
                       toValue: -200,
@@ -439,11 +579,9 @@ export default function SuccessScreen() {
 
               <View style={styles.tcDivider} />
 
-              {/* ✅ FIXED: View Profile Router */}
               <TouchableOpacity
                 style={styles.tcActionBtn}
                 onPress={() => {
-                  // Close notification, then open the receipt/profile page
                   setShowTruecallerNotif(false);
                   router.push({
                     pathname: "/resist",
@@ -453,7 +591,7 @@ export default function SuccessScreen() {
                       upiId: finalUpiId,
                       amount: amount || "0",
                       bank: bank || "State Bank of India",
-                      payer: payer || "Priyanshu",
+                      payer: payer || "GOGOBHAIYA",
                       remainingBalance: remainingBalance || "0",
                       status: status || "SUCCESS",
                       date: finalDate,
@@ -489,7 +627,7 @@ export default function SuccessScreen() {
                   upiId: finalUpiId,
                   amount: amount || "0",
                   bank: bank || "State Bank of India",
-                  payer: payer || "Priyanshu",
+                  payer: payer || "GOGOBHAIYA",
                   remainingBalance: remainingBalance || "0",
                   status: status || "SUCCESS",
                   date: finalDate,
@@ -506,16 +644,36 @@ export default function SuccessScreen() {
 
         <View style={styles.amountRow}>
           <Text style={styles.amount}>₹{amount || "50"}</Text>
+
+          {/* ✅ EXACT EXISTING PAYTM GREEN TICK BADGE ON FINAL SCREEN */}
           <Animated.View
             style={[
               styles.greenTickBadge,
               {
-                transform: [{ scale: tickScaleAnim }],
+                transform: [
+                  { scale: tickScaleAnim },
+                  {
+                    rotate: tickRotationAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ["-90deg", "0deg"],
+                    }),
+                  },
+                ],
                 opacity: tickOpacityAnim,
               },
             ]}
           >
-            <MaterialIcons name="check" size={20} color="#FFFFFF" />
+            {/* 12-Point Star Construction */}
+            <View
+              style={[styles.badgeSquare, { transform: [{ rotate: "0deg" }] }]}
+            />
+            <View
+              style={[styles.badgeSquare, { transform: [{ rotate: "30deg" }] }]}
+            />
+            <View
+              style={[styles.badgeSquare, { transform: [{ rotate: "60deg" }] }]}
+            />
+            <Text style={styles.badgeTick}>✓</Text>
           </Animated.View>
         </View>
 
@@ -533,7 +691,7 @@ export default function SuccessScreen() {
         <View style={styles.actionRow}>
           <TouchableOpacity
             style={styles.actionBtn}
-            onPress={() => router.replace("/receipt")}
+            onPress={() => router.replace("/history")}
           >
             <Text style={styles.actionBtnText}>Check Balance</Text>
           </TouchableOpacity>
@@ -571,28 +729,6 @@ export default function SuccessScreen() {
             <View style={styles.scratchCardContent}>
               <Text style={styles.scratchText}>SCRATCH &</Text>
               <Text style={styles.winText}>WIN</Text>
-            </View>
-            <View style={styles.scratchCardNav}>
-              <View style={styles.scratchNavItem}>
-                <MaterialIcons name="home" size={20} color="#fff" />
-                <Text style={styles.scratchNavText}>Home</Text>
-              </View>
-              <View style={styles.scratchNavItem}>
-                <MaterialIcons name="qr-code-scanner" size={20} color="#fff" />
-                <Text style={styles.scratchNavText}>Scan</Text>
-              </View>
-              <View style={styles.scratchNavItem}>
-                <MaterialIcons name="payments" size={20} color="#fff" />
-                <Text style={styles.scratchNavText}>Cashback</Text>
-              </View>
-              <View style={styles.scratchNavItem}>
-                <MaterialIcons
-                  name="account-balance-wallet"
-                  size={20}
-                  color="#fff"
-                />
-                <Text style={styles.scratchNavText}>Passbook</Text>
-              </View>
             </View>
           </View>
 
@@ -793,6 +929,37 @@ const styles = StyleSheet.create({
   poweredSmall: { fontSize: 12, color: "#999" },
   upiBold: { fontSize: 14, fontWeight: "bold", color: "#002970" },
 
+  // =======================================================
+  // PAYMENT SUCCESS TRANSITION STYLES
+  // =======================================================
+  transitionOverlayInsideCard: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  transitionGreenCircle: {
+    position: "absolute",
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: "#00D261",
+    // Position slightly below where the ₹ moves upward
+    marginTop: 20,
+  },
+  transitionLargeTick: {
+    position: "absolute",
+    color: "#FFFFFF",
+    fontSize: 64,
+    fontWeight: "bold",
+    // Align tightly with the green circle layer
+    marginTop: 20,
+  },
+  // =======================================================
+
   container: { flex: 1, backgroundColor: "#FFFFFF" },
   topSection: { backgroundColor: "#F2FAFF", paddingBottom: 20 },
   header: {
@@ -818,15 +985,35 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   amount: { fontSize: 36, fontWeight: "400", color: "#000", lineHeight: 44 },
+
   greenTickBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: "#21C17A",
+    width: 30,
+    height: 30,
     justifyContent: "center",
     alignItems: "center",
     marginLeft: 8,
+    shadowColor: "#00D261",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
   },
+  badgeSquare: {
+    position: "absolute",
+    width: 26,
+    height: 26,
+    backgroundColor: "#00D261",
+    borderRadius: 6,
+  },
+  badgeTick: {
+    color: "white",
+    fontSize: 16,
+    fontWeight: "700",
+    zIndex: 1,
+    paddingTop: 2,
+    textAlign: "center",
+  },
+
   dateRow: {
     flexDirection: "row",
     justifyContent: "center",
@@ -892,7 +1079,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 1,
     borderColor: "#EAEAEA",
-    justifyContent: "space-between",
+    justifyContent: "center",
   },
   congratsTab: {
     backgroundColor: "#FDF0D5",
@@ -901,6 +1088,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderBottomLeftRadius: 15,
     borderBottomRightRadius: 15,
+    position: "absolute",
+    top: 0,
   },
   congratsText: { fontSize: 14, fontWeight: "bold", color: "#000" },
   scratchCardContent: {
@@ -921,16 +1110,6 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     marginTop: -10,
   },
-  scratchCardNav: {
-    flexDirection: "row",
-    backgroundColor: "#0B163B",
-    paddingVertical: 12,
-    justifyContent: "space-evenly",
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
-  },
-  scratchNavItem: { alignItems: "center" },
-  scratchNavText: { color: "#fff", fontSize: 10, marginTop: 4 },
   scratchCardGold: {
     width: width * 0.85,
     height: 400,
@@ -1040,7 +1219,6 @@ const styles = StyleSheet.create({
   navItem: { alignItems: "center", justifyContent: "center" },
   navText: { fontSize: 10, color: "#FFFFFF", marginTop: 4, fontWeight: "500" },
 
-  // === 🆕 PERFECTLY ALIGNED TRUECALLER STYLES ===
   truecallerContainer: {
     position: "absolute",
     top: 0,
@@ -1060,30 +1238,30 @@ const styles = StyleSheet.create({
   truecallerHeader: {
     backgroundColor: "#1A8CFF",
     flexDirection: "row",
-    justifyContent: "center", // ✅ Keeps SMS Time perfectly centered
+    justifyContent: "center",
     alignItems: "center",
     paddingVertical: 10,
-    position: "relative", // ✅ Allows the logo and 'X' button to be absolute
+    position: "relative",
   },
   truecallerImageLogo: {
     width: 80,
-    height: 16, // Reduced height to match SMS font size
+    height: 16,
     resizeMode: "contain",
-    position: "absolute", // Pulls it out of the flex flow
-    left: 12, // Distance from left edge
-    top: 10, // Aligned exactly to the center vertically
+    position: "absolute",
+    left: 12,
+    top: 10,
   },
   truecallerTimestamp: {
     color: "#FFFFFF",
     fontSize: 13,
     fontWeight: "400",
-    paddingTop: 1, // Tiny nudge to perfectly align with logo
+    paddingTop: 1,
   },
   truecallerCloseBtn: {
     position: "absolute",
-    right: 12, // Distance from right edge
-    top: 8, // Aligned perfectly to the center vertically
-    padding: 4, // Adds slightly larger tap area
+    right: 12,
+    top: 8,
+    padding: 4,
   },
   truecallerBody: {
     paddingHorizontal: 16,

@@ -88,6 +88,12 @@ export default function ResistScreen() {
   const [transaction, setTransaction] = useState<Transaction | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // ✅ HELPER: Generates a purely random 12-digit UPI reference number
+  const generate12DigitRefNo = () => {
+    return Math.floor(100000000000 + Math.random() * 900000000000).toString();
+  };
+  const [upiRefNo] = useState(generate12DigitRefNo());
+
   useEffect(() => {
     loadAllData();
   }, []);
@@ -138,11 +144,11 @@ export default function ResistScreen() {
   const finalDate =
     (params.date as string) || transaction?.date || new Date().toLocaleString();
   const finalPayer =
-    (params.payer as string) || transaction?.payer || user?.name || "Priyanshu";
+    (params.payer as string) || transaction?.payer || user?.name || "GOGOBHAIYA";
   const finalTxnId =
     (params.txnId as string) || transaction?.txnId || `TXN${Date.now()}`;
 
-  const userUpiId = user?.upiId || "Priyanshu@paytm";
+  const userUpiId = user?.upiId || "GOGOBHAIYA@paytm";
   const userProfilePhoto = user?.profilePhotoUri || null;
 
   // Get bank logo URL
@@ -172,7 +178,7 @@ export default function ResistScreen() {
   const [copySuccess, setCopySuccess] = useState(false);
 
   const handleCopyRef = async () => {
-    await Clipboard.setStringAsync(finalTxnId);
+    await Clipboard.setStringAsync(upiRefNo);
     setCopySuccess(true);
     setTimeout(() => setCopySuccess(false), 2000);
   };
@@ -189,10 +195,20 @@ export default function ResistScreen() {
     });
   };
 
+  // ✅ SHARE BUTTON - Opens receipt.tsx
+  const handleShare = () => {
+    router.push({
+      pathname: "/receipt",
+      params: {
+        txnId: finalTxnId,
+      },
+    });
+  };
+
   // ✅ SPLIT PAYMENT ROUTER
   const handleSplitPayment = () => {
     router.push({
-      pathname: "/",
+      pathname: "/appearance",
       params: {
         amount: finalAmount,
         merchantName: finalMerchantName,
@@ -225,7 +241,7 @@ export default function ResistScreen() {
       .toUpperCase();
   };
 
-  // ✅ FIX #2 HELPER: Convert number to words (e.g., 2 -> "Two", 4 -> "Four")
+  // ✅ HELPER: Convert number to words (e.g., 2 -> "Two", 4 -> "Four")
   const numberToWords = (num: string | number) => {
     const n = Number(num);
     if (isNaN(n) || n < 0) return num.toString();
@@ -296,7 +312,8 @@ export default function ResistScreen() {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Paid Successfully</Text>
         <View style={styles.headerRightActions}>
-          <TouchableOpacity>
+          {/* ✅ SHARE BUTTON */}
+          <TouchableOpacity onPress={handleShare}>
             <Text style={styles.headerActionText}>Share</Text>
           </TouchableOpacity>
           <TouchableOpacity style={{ marginLeft: 16 }}>
@@ -316,18 +333,36 @@ export default function ResistScreen() {
             <Text style={styles.sectionLabel}>Amount</Text>
             <View style={styles.amountRow}>
               <Text style={styles.amountText}>₹{finalAmount}</Text>
+
+              {/* ✅ UPDATED: Exact Paytm 12-Point Star Green Badge (NO SHADOW) */}
               <View style={styles.successBadge}>
-                <MaterialIcons name="check" size={18} color="#FFFFFF" />
+                <View
+                  style={[
+                    styles.badgeSquare,
+                    { transform: [{ rotate: "0deg" }] },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.badgeSquare,
+                    { transform: [{ rotate: "30deg" }] },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.badgeSquare,
+                    { transform: [{ rotate: "60deg" }] },
+                  ]}
+                />
+                <Text style={styles.badgeTick}>✓</Text>
               </View>
             </View>
-            {/* ✅ FIX #2: Shows "Rupees Two Only", "Rupees Four Only", etc. */}
             <Text style={styles.amountWords}>
               Rupees {numberToWords(finalAmount)} Only
             </Text>
 
             {/* Tags Row */}
             <View style={styles.tagRow}>
-              {/* ✅ FIXED: Replaced card emoji with online icon link */}
               <TagPill
                 text="Add Tag"
                 iconUri="https://i.ibb.co/dsYtMyXQ/image-removebg-preview.png"
@@ -337,7 +372,7 @@ export default function ResistScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* ✅ SPLIT PAYMENT WITH ROUTER */}
+            {/* ✅ SPLIT PAYMENT */}
             <View style={styles.splitRow}>
               <OutlineButton
                 text="Split this Payment"
@@ -350,7 +385,7 @@ export default function ResistScreen() {
           {/* Separator Line */}
           <View style={styles.divider} />
 
-          {/* 2. TO SECTION - Shows QR-detected merchant */}
+          {/* 2. TO SECTION */}
           <View style={styles.sectionContainer}>
             <View style={styles.profileHeaderRow}>
               <View style={styles.profileTextContainer}>
@@ -396,7 +431,7 @@ export default function ResistScreen() {
 
           <View style={styles.divider} />
 
-          {/* 3. FROM SECTION - Shows user details */}
+          {/* 3. FROM SECTION */}
           <View style={styles.sectionContainer}>
             <View style={styles.profileHeaderRow}>
               <View style={styles.profileTextContainer}>
@@ -437,8 +472,9 @@ export default function ResistScreen() {
             <View style={styles.txnDetailsContainer}>
               <Text style={styles.txnDateText}>Paid at {finalDate}</Text>
               <View style={styles.txnIdRow}>
+                {/* ✅ UPDATED: Shows purely 12-digit random number instead of TXN... */}
                 <Text style={styles.txnIdText} numberOfLines={1}>
-                  UPI Ref No: {finalTxnId}{" "}
+                  UPI Ref No: {upiRefNo}{" "}
                 </Text>
                 <TouchableOpacity onPress={handleCopyRef}>
                   <Text
@@ -567,7 +603,7 @@ const styles = StyleSheet.create({
   headerActionText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#4E9AF1", // ✅ FIXED: Light blue color for Share & Help
+    color: "#4E9AF1",
   },
   scrollContent: {
     paddingHorizontal: 16,
@@ -610,21 +646,32 @@ const styles = StyleSheet.create({
     marginRight: 12,
     includeFontPadding: false,
   },
-  // ✅ FIXED: Green tick looks exactly like screenshot
+
+  // ✅ UPDATED: Exact Paytm 12-Point Star Green Badge (NO BLACK SHADOW)
   successBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#14AE5C",
+    width: 30,
+    height: 30,
     justifyContent: "center",
     alignItems: "center",
     marginTop: 4,
-    shadowColor: "#14AE5C",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 4,
+    backgroundColor: "#FFFFFF", // Prevents dark shadow bleed
   },
+  badgeSquare: {
+    position: "absolute",
+    width: 26,
+    height: 26,
+    backgroundColor: "#14AE5C",
+    borderRadius: 6,
+  },
+  badgeTick: {
+    color: "white",
+    fontSize: 16,
+    fontWeight: "700",
+    zIndex: 1,
+    paddingTop: 2,
+    textAlign: "center",
+  },
+
   amountWords: {
     fontSize: 14,
     fontWeight: "400",
@@ -645,7 +692,6 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
   },
-  // ✅ FIXED: Added icon support via online link
   tagIcon: {
     width: 16,
     height: 16,

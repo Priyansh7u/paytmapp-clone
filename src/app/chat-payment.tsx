@@ -2,6 +2,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
+    FlatList,
     StatusBar,
     StyleSheet,
     Text,
@@ -9,7 +10,12 @@ import {
     View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { getTransactionById, Transaction } from "../storage/transactionStorage";
+import {
+    getTransactionById,
+    getTransactions,
+    Transaction,
+} from "../storage/transactionStorage";
+
 // Color Generator for Avatars
 const getColorFromString = (str: string) => {
   let hash = 0;
@@ -34,21 +40,28 @@ export default function ChatPaymentScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const [transaction, setTransaction] = useState<Transaction | null>(null);
+  const [allTransactions, setAllTransactions] = useState<Transaction[]>([]);
 
-  // Get data from params OR fetch full transaction from storage
   const txnId = params.txnId as string;
 
   useEffect(() => {
-    const fetchTransaction = async () => {
+    const fetchData = async () => {
       if (txnId) {
         const data = await getTransactionById(txnId);
         if (data) setTransaction(data);
       }
-    };
-    fetchTransaction();
-  }, [txnId]);
 
-  // Fallback to URL params if transaction not found in storage (matching screenshot defaults)
+      const allTxns = await getTransactions();
+      const displayUpi = (params.upiId as string) || transaction?.upiId || "";
+
+      if (displayUpi) {
+        const sameUpiTxns = allTxns.filter((txn) => txn.upiId === displayUpi);
+        setAllTransactions(sameUpiTxns);
+      }
+    };
+    fetchData();
+  }, [txnId, params.upiId]);
+
   const displayMerchant =
     transaction?.merchantName ||
     (params.merchantName as string) ||
@@ -64,7 +77,6 @@ export default function ChatPaymentScreen() {
   const avatarColor = getColorFromString(displayMerchant);
   const initials = getInitials(displayMerchant);
 
-  // CLICK HANDLER: Redirect to UPI PIN Screen
   const handlePaySecurely = () => {
     router.push({
       pathname: "/upi-pin",
@@ -74,6 +86,121 @@ export default function ChatPaymentScreen() {
         amount: String(displayAmount),
       },
     });
+  };
+
+  // ✅ Fixed: Properly handle date formatting
+  const formatTime = (timestamp: string | number | undefined): string => {
+    if (!timestamp) return "";
+    try {
+      const date =
+        typeof timestamp === "number"
+          ? new Date(timestamp)
+          : new Date(timestamp);
+
+      if (isNaN(date.getTime())) return "";
+
+      return date.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+    } catch {
+      return "";
+    }
+  };
+
+  // ✅ Fixed: Format date for grouping with proper type handling
+  const formatDate = (dateStr: string | number | undefined): string => {
+    if (!dateStr) return "";
+    try {
+      const date =
+        typeof dateStr === "number"
+          ? new Date(dateStr)
+          : new Date(String(dateStr));
+
+      if (isNaN(date.getTime())) return String(dateStr);
+
+      return date.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    } catch {
+      return String(dateStr || "");
+    }
+  };
+
+  // ✅ Group transactions by date
+  const groupedTransactions = allTransactions.reduce(
+    (groups: { [key: string]: Transaction[] }, txn) => {
+      const date = formatDate(txn.date || txn.timestamp);
+      if (!groups[date]) {
+        groups[date] = [];
+      }
+      groups[date].push(txn);
+      return groups;
+    },
+    {},
+  );
+
+  const dateKeys = Object.keys(groupedTransactions).sort((a, b) => {
+    const dateA = new Date(a);
+    const dateB = new Date(b);
+    if (isNaN(dateA.getTime()) || isNaN(dateB.getTime())) return 0;
+    return dateA.getTime() - dateB.getTime();
+  });
+
+  const PaymentBubble = ({ txn }: { txn: Transaction }) => {
+    const isSuccess = txn.status === "SUCCESS";
+    const isCredit = txn.merchantName?.toLowerCase().includes("received");
+
+    return (
+      <View style={styles.paymentCardContainer}>
+        <View style={styles.paymentCard}>
+          <View style={styles.watermarkContainer}>
+            <View style={styles.watermarkCircleOuter}>
+              <View style={styles.watermarkCircleInner}>
+                <Text style={styles.watermarkTextTop}>SEAL OF TRUST</Text>
+                <Text style={styles.watermarkTextMiddle}>paytm</Text>
+                <Text style={styles.watermarkTextBottom}>WE CARE</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.cardContent}>
+            <View style={styles.amountRow}>
+              <Text style={styles.currencySymbol}>₹</Text>
+              <Text style={styles.amountText}>{txn.amount}</Text>
+              {isSuccess && (
+                <MaterialIcons
+                  name="verified"
+                  size={22}
+                  color="#00B970"
+                  style={styles.greenTickBadge}
+                />
+              )}
+            </View>
+
+            <Text
+              style={[styles.statusText, !isSuccess && { color: "#D32F2F" }]}
+            >
+              {isSuccess ? (isCredit ? "Received" : "Paid") : "Failed"}
+            </Text>
+
+            <Text style={styles.timeText}>
+              {formatTime(txn.timestamp || txn.date)}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.cardBottomStrip,
+              !isSuccess && { backgroundColor: "#D32F2F" },
+            ]}
+          />
+        </View>
+      </View>
+    );
   };
 
   return (
@@ -111,63 +238,77 @@ export default function ChatPaymentScreen() {
       </View>
 
       {/* Main Chat/Transaction Area */}
-      <View style={styles.chatArea}>
-        {/* Date Pill */}
-        <View style={styles.datePillContainer}>
-          <View style={styles.datePill}>
-            <Text style={styles.datePillText}>{displayDate}</Text>
-          </View>
-        </View>
-
-        {/* Right-aligned Paytm-style Bubble Card */}
-        <View style={styles.paymentCardContainer}>
-          <View style={styles.paymentCard}>
-            {/* Paytm Seal of Trust Watermark Stamp */}
-            <View style={styles.watermarkContainer}>
-              <View style={styles.watermarkCircleOuter}>
-                <View style={styles.watermarkCircleInner}>
-                  <Text style={styles.watermarkTextTop}>SEAL OF TRUST</Text>
-                  <Text style={styles.watermarkTextMiddle}>paytm</Text>
-                  <Text style={styles.watermarkTextBottom}>WE CARE</Text>
+      {allTransactions.length > 0 ? (
+        <FlatList
+          data={dateKeys}
+          keyExtractor={(date) => date}
+          contentContainerStyle={styles.chatListContent}
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item: date }) => (
+            <View>
+              <View style={styles.datePillContainer}>
+                <View style={styles.datePill}>
+                  <Text style={styles.datePillText}>{date}</Text>
                 </View>
               </View>
+              {groupedTransactions[date]?.map((txn) => (
+                <PaymentBubble key={txn.txnId} txn={txn} />
+              ))}
             </View>
+          )}
+        />
+      ) : (
+        <View style={styles.chatArea}>
+          <View style={styles.datePillContainer}>
+            <View style={styles.datePill}>
+              <Text style={styles.datePillText}>{displayDate}</Text>
+            </View>
+          </View>
 
-            <View style={styles.cardContent}>
-              {/* Amount Row */}
-              <View style={styles.amountRow}>
-                <Text style={styles.currencySymbol}>₹</Text>
-                <Text style={styles.amountText}>{displayAmount}</Text>
-                {displayStatus === "SUCCESS" && (
-                  <MaterialIcons
-                    name="verified"
-                    size={22}
-                    color="#00B970"
-                    style={styles.greenTickBadge}
-                  />
-                )}
+          <View style={styles.paymentCardContainer}>
+            <View style={styles.paymentCard}>
+              <View style={styles.watermarkContainer}>
+                <View style={styles.watermarkCircleOuter}>
+                  <View style={styles.watermarkCircleInner}>
+                    <Text style={styles.watermarkTextTop}>SEAL OF TRUST</Text>
+                    <Text style={styles.watermarkTextMiddle}>paytm</Text>
+                    <Text style={styles.watermarkTextBottom}>WE CARE</Text>
+                  </View>
+                </View>
               </View>
 
-              {/* Status Text */}
-              <Text style={styles.statusText}>
-                {displayStatus === "SUCCESS" ? "Paid" : "Failed"}
-              </Text>
+              <View style={styles.cardContent}>
+                <View style={styles.amountRow}>
+                  <Text style={styles.currencySymbol}>₹</Text>
+                  <Text style={styles.amountText}>{displayAmount}</Text>
+                  {displayStatus === "SUCCESS" && (
+                    <MaterialIcons
+                      name="verified"
+                      size={22}
+                      color="#00B970"
+                      style={styles.greenTickBadge}
+                    />
+                  )}
+                </View>
 
-              {/* Transaction Time */}
-              <Text style={styles.timeText}>
-                {new Date().toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hour12: true,
-                })}
-              </Text>
+                <Text style={styles.statusText}>
+                  {displayStatus === "SUCCESS" ? "Paid" : "Failed"}
+                </Text>
+
+                <Text style={styles.timeText}>
+                  {new Date().toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: true,
+                  })}
+                </Text>
+              </View>
+
+              <View style={styles.cardBottomStrip} />
             </View>
-
-            {/* Bottom Accent Strip */}
-            <View style={styles.cardBottomStrip} />
           </View>
         </View>
-      </View>
+      )}
 
       {/* Bottom Footer Section */}
       <View style={styles.bottomContainer}>
@@ -187,10 +328,8 @@ export default function ChatPaymentScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F7F8", // Paytm's subtle grayish-white background
+    backgroundColor: "#F5F7F8",
   },
-
-  // Header Styling
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -249,14 +388,13 @@ const styles = StyleSheet.create({
   moreBtn: {
     padding: 4,
   },
-
-  // Chat Area Styling
+  chatListContent: {
+    paddingBottom: 16,
+  },
   chatArea: {
     flex: 1,
     paddingHorizontal: 16,
   },
-
-  // Date Pill Styling
   datePillContainer: {
     alignItems: "center",
     marginVertical: 16,
@@ -272,16 +410,15 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#4E5D6C",
   },
-
-  // Right-aligned Paytm Bubble Card Styling
   paymentCardContainer: {
-    alignItems: "flex-end", // Aligns the card to the right like the screenshot
+    alignItems: "flex-end",
     width: "100%",
     marginBottom: 20,
+    paddingHorizontal: 16,
   },
   paymentCard: {
-    width: "62%", // Perfect proportional size matching the image
-    backgroundColor: "#EBF5FF", // Precise Paytm light-blue tint
+    width: "62%",
+    backgroundColor: "#EBF5FF",
     borderRadius: 18,
     overflow: "hidden",
     elevation: 1,
@@ -290,8 +427,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 2,
   },
-
-  // Highly Detailed Watermark Stamp
   watermarkContainer: {
     position: "absolute",
     right: 14,
@@ -338,8 +473,6 @@ const styles = StyleSheet.create({
     color: "#00BAF2",
     textAlign: "center",
   },
-
-  // Inside the bubble
   cardContent: {
     paddingHorizontal: 16,
     paddingTop: 16,
@@ -380,10 +513,8 @@ const styles = StyleSheet.create({
   },
   cardBottomStrip: {
     height: 5,
-    backgroundColor: "#00BAF2", // Bright cyan/blue accent strip
+    backgroundColor: "#00BAF2",
   },
-
-  // Bottom Footer "Pay Securely" Button
   bottomContainer: {
     paddingHorizontal: 16,
     paddingBottom: 24,
@@ -391,7 +522,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F5F7F8",
   },
   paySecurelyBtn: {
-    backgroundColor: "#002E7E", // Deep Royal Navy Blue
+    backgroundColor: "#002E7E",
     borderRadius: 28,
     paddingVertical: 14,
     flexDirection: "row",

@@ -1,10 +1,11 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     ActionSheetIOS,
     Alert,
+    Animated,
     Image,
     Modal,
     Platform,
@@ -19,7 +20,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// --- IMPORT YOUR REAL STORAGE ---
+// --- Storage Imports ---
+import { getBalance } from "../storage/balanceStorage";
 import {
     getTotalSpent,
     getTransactionCount,
@@ -38,208 +40,181 @@ import {
     User,
 } from "../storage/userStorage";
 
-export default function ProfileSettingsScreen() {
-  // --- DYNAMIC STATE (LOADED FROM STORAGE) ---
+// ==========================================
+// PAYTM THEME COLORS
+// ==========================================
+const PT = {
+  blue: "#00BAF2",
+  darkBlue: "#002970",
+  white: "#FFFFFF",
+  bg: "#F5F7FA",
+  text: "#1E2022",
+  gray: "#78828A",
+  lightGray: "#F4F6F9",
+  green: "#14AE5C",
+  red: "#D32F2F",
+  orange: "#FF9500",
+  border: "#EEF2F6",
+};
+
+export default function ProfileScreen() {
   const [user, setUser] = useState<User | null>(null);
   const [banks, setBanks] = useState<BankAccount[]>([]);
+  const [balance, setBalance] = useState(0);
   const [totalSpent, setTotalSpent] = useState(0);
   const [txnCount, setTxnCount] = useState(0);
   const [upiIds, setUpiIds] = useState<
     { id: string; upi: string; isPrimary: boolean }[]
   >([]);
-
-  // --- LOCAL EDITING STATES (Fixed TypeScript Error) ---
-  const [editName, setEditName] = useState("");
-  const [editMobile, setEditMobile] = useState("");
-  // These are purely UI states now, they won't save to storage (fixes TS error)
-  const [editEmail, setEditEmail] = useState("codewithpriyanshu7@gmail.com");
-  const [editDob, setEditDob] = useState("15/01/1998");
-  const [editGender, setEditGender] = useState("Male");
-
-  // --- UI STATE ---
   const [loading, setLoading] = useState(true);
 
-  // --- MODAL STATES ---
+  const [editName, setEditName] = useState("");
+  const [editMobile, setEditMobile] = useState("");
+
   const [profileModal, setProfileModal] = useState(false);
   const [bankModal, setBankModal] = useState(false);
   const [upiModal, setUpiModal] = useState(false);
   const [securityModal, setSecurityModal] = useState(false);
 
-  // --- STATIC MOCK DATA (For features not in storage yet) ---
-  const [panNumber, setPanNumber] = useState("AYUCH2702H");
-  const [aadhaarNumber, setAadhaarNumber] = useState("XXXX-XXXX-8577");
-  const [selectedLanguage, setSelectedLanguage] = useState("English");
-  const [appVersion] = useState("Paytm");
-
-  // --- LOCAL MODAL STATE ---
   const [newBankName, setNewBankName] = useState("");
   const [newAccount, setNewAccount] = useState("");
   const [newIfsc, setNewIfsc] = useState("");
   const [newUpi, setNewUpi] = useState("");
 
-  // --- STATIC SETTINGS STATE ---
   const [twoFactor, setTwoFactor] = useState(true);
   const [biometric, setBiometric] = useState(false);
+  const [notifications, setNotifications] = useState(true);
 
-  // --- LOAD REAL DATA ---
-  const loadAllData = async () => {
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 400,
+      useNativeDriver: true,
+    }).start();
+  }, []);
+
+  const formatCurrency = (amount: number) =>
+    new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      minimumFractionDigits: 0,
+    }).format(amount);
+
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const userData = await getUser();
-      setUser(userData);
-      setEditName(userData.name);
-      setEditMobile(userData.mobile);
-
+      const u = await getUser();
+      setUser(u);
+      setEditName(u.name);
+      setEditMobile(u.mobile);
+      setBalance(await getBalance());
+      setTotalSpent(await getTotalSpent());
+      setTxnCount(await getTransactionCount());
       const allBanks = await getAllBanks();
       setBanks(allBanks);
-
-      // Build dynamic UPI list from user's main UPI + bank UPIs
-      const upiList = [];
-      if (userData.upiId) {
-        upiList.push({ id: "main_upi", upi: userData.upiId, isPrimary: true });
-      }
-      allBanks.forEach((bank) => {
-        if (bank.upiId) {
-          upiList.push({ id: bank.id, upi: bank.upiId, isPrimary: false });
-        }
-      });
-      setUpiIds(upiList);
-
-      const spent = await getTotalSpent();
-      setTotalSpent(spent);
-
-      const count = await getTransactionCount();
-      setTxnCount(count);
+      const list: { id: string; upi: string; isPrimary: boolean }[] = [];
+      if (u.upiId) list.push({ id: "main", upi: u.upiId, isPrimary: true });
+      allBanks
+        .filter((b) => b.upiId)
+        .forEach((b) =>
+          list.push({ id: b.id, upi: b.upiId!, isPrimary: false }),
+        );
+      setUpiIds(list);
     } catch (e) {
-      console.error("Error loading profile data:", e);
+      console.error(e);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadAllData();
   }, []);
 
-  // --- HANDLERS ---
-  const handleBack = () => router.back();
-
-  // --- IMAGE PICKER ---
-  useEffect(() => {
-    requestGalleryPermission();
-  }, []);
-
-  const requestGalleryPermission = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      Alert.alert(
-        "Permission Required",
-        "Please allow access to your gallery.",
-      );
-    }
-  };
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData]),
+  );
 
   const pickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
+    const r = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.8,
     });
-
-    if (!result.canceled && result.assets && result.assets.length > 0) {
-      const uri = result.assets[0].uri;
-      await updateProfilePhoto(uri);
-      await loadAllData();
-      Alert.alert("Success", "Profile picture updated successfully!");
-      setProfileModal(false);
+    if (!r.canceled && r.assets?.[0]) {
+      await updateProfilePhoto(r.assets[0].uri);
+      loadData();
     }
   };
 
   const takePhoto = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== "granted") {
-      Alert.alert("Permission Required", "Please allow access to your camera.");
-      return;
-    }
-
-    const result = await ImagePicker.launchCameraAsync({
+    if (status !== "granted") return Alert.alert("Permission Required");
+    const r = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.8,
     });
-
-    if (!result.canceled && result.assets && result.assets.length > 0) {
-      const uri = result.assets[0].uri;
-      await updateProfilePhoto(uri);
-      await loadAllData();
-      Alert.alert("Success", "Profile picture updated successfully!");
-      setProfileModal(false);
+    if (!r.canceled && r.assets?.[0]) {
+      await updateProfilePhoto(r.assets[0].uri);
+      loadData();
     }
   };
 
   const handleImageOptions = () => {
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options: ["Cancel", "Take Photo", "Choose from Gallery"],
-          cancelButtonIndex: 0,
-        },
-        (buttonIndex) => {
-          if (buttonIndex === 1) takePhoto();
-          if (buttonIndex === 2) pickImage();
-        },
-      );
-    } else {
-      Alert.alert("Update Profile Picture", "Choose an option", [
-        { text: "Cancel", style: "cancel" },
-        { text: "Take Photo", onPress: takePhoto },
-        { text: "Choose from Gallery", onPress: pickImage },
-      ]);
-    }
+    Platform.OS === "ios"
+      ? ActionSheetIOS.showActionSheetWithOptions(
+          {
+            options: [
+              "Cancel",
+              "Take Photo",
+              "Choose from Gallery",
+              "Remove Photo",
+            ],
+            cancelButtonIndex: 0,
+            destructiveButtonIndex: 3,
+          },
+          (i) => {
+            if (i === 1) takePhoto();
+            if (i === 2) pickImage();
+            if (i === 3) {
+              updateProfilePhoto("");
+              loadData();
+            }
+          },
+        )
+      : Alert.alert("Profile Picture", "Choose", [
+          { text: "Cancel", style: "cancel" },
+          { text: "Take Photo", onPress: takePhoto },
+          { text: "Gallery", onPress: pickImage },
+          {
+            text: "Remove",
+            style: "destructive",
+            onPress: async () => {
+              await updateProfilePhoto("");
+              loadData();
+            },
+          },
+        ]);
   };
 
-  // --- DYNAMIC SAVE PROFILE (Fixed TypeScript Error) ---
   const saveProfile = async () => {
-    try {
-      if (editName.trim().length < 3) {
-        Alert.alert("Error", "Name must be at least 3 characters.");
-        return;
-      }
-      const mobileRegex = /^[6-9]\d{9}$/;
-      if (!mobileRegex.test(editMobile.trim())) {
-        Alert.alert(
-          "Error",
-          "Please enter a valid 10-digit Indian mobile number.",
-        );
-        return;
-      }
-
-      await updateName(editName);
-      await updateMobile(editMobile);
-
-      // NOTE: Email, DOB, and Gender are NOT saved to storage
-      // because they don't exist in your User interface yet.
-      // They are just UI states for now.
-
-      await loadAllData();
-      Alert.alert(
-        "Profile Updated",
-        "Your profile has been saved successfully.",
-      );
-      setProfileModal(false);
-    } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to save profile.");
-    }
+    if (editName.trim().length < 3)
+      return Alert.alert("Error", "Name too short");
+    if (!/^[6-9]\d{9}$/.test(editMobile.trim()))
+      return Alert.alert("Error", "Invalid mobile");
+    await updateName(editName);
+    await updateMobile(editMobile);
+    await loadData();
+    Alert.alert("Done", "Profile updated!");
+    setProfileModal(false);
   };
 
-  // --- DYNAMIC BANK CRUD ---
   const addBank = async () => {
-    if (!newBankName.trim() || !newAccount.trim()) {
-      Alert.alert("Error", "Please fill all bank details");
-      return;
-    }
-    const newBank: BankAccount = {
+    if (!newBankName.trim() || !newAccount.trim())
+      return Alert.alert("Error", "Fill all fields");
+    const bank: BankAccount = {
       id: `bank_${Date.now()}`,
       bankName: newBankName,
       accountNumber: newAccount,
@@ -247,594 +222,516 @@ export default function ProfileSettingsScreen() {
       upiId: "",
       isPrimary: false,
     };
-    const success = await linkBank(newBank);
-    if (success) {
-      await loadAllData();
+    if (await linkBank(bank)) {
+      await loadData();
       setNewBankName("");
       setNewAccount("");
       setNewIfsc("");
-      Alert.alert("Success", "Bank account added successfully");
       setBankModal(false);
-    } else {
-      Alert.alert("Error", "Bank already linked or invalid details.");
-    }
+    } else Alert.alert("Error", "Bank already linked");
   };
 
-  const deleteBank = async (bankId: string) => {
+  const deleteBank = (id: string) => {
     Alert.alert("Remove Bank", "Are you sure you want to remove this bank?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Remove",
         style: "destructive",
         onPress: async () => {
-          const success = await unlinkBank(bankId);
-          if (success) {
-            await loadAllData();
-          } else {
-            Alert.alert("Error", "Cannot remove primary bank.");
-          }
+          await unlinkBank(id);
+          loadData();
         },
       },
     ]);
   };
 
-  const makePrimaryBank = async (bankId: string) => {
-    const success = await setPrimaryBank(bankId);
-    if (success) {
-      await loadAllData();
-      Alert.alert("Success", "Primary bank updated!");
-    } else {
-      Alert.alert("Error", "Could not set as primary.");
-    }
+  const makePrimary = async (id: string) => {
+    await setPrimaryBank(id);
+    loadData();
   };
 
-  // --- DYNAMIC UPI CRUD ---
   const addUpi = async () => {
-    if (!newUpi.trim()) {
-      Alert.alert("Error", "Please enter a UPI ID");
-      return;
-    }
-    try {
-      await updateUser({ upiId: newUpi.trim() });
-      await loadAllData();
-      setNewUpi("");
-      Alert.alert("Success", "UPI ID added/updated successfully");
-      setUpiModal(false);
-    } catch (e) {
-      Alert.alert("Error", "Failed to update UPI.");
+    if (!newUpi.trim()) return Alert.alert("Error", "Enter UPI ID");
+    await updateUser({ upiId: newUpi.trim() });
+    await loadData();
+    setNewUpi("");
+    setUpiModal(false);
+  };
+
+  // ✅ DELETE UPI ID - DITTO PAYTM
+  const deleteUpi = (id: string, upi: string) => {
+    if (id === "main") {
+      // Deleting primary UPI
+      Alert.alert(
+        "Remove UPI ID",
+        `Are you sure you want to remove "${upi}"? This is your primary UPI ID.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Remove",
+            style: "destructive",
+            onPress: async () => {
+              await updateUser({ upiId: "" });
+              await loadData();
+              Alert.alert("Removed", "UPI ID has been removed.");
+            },
+          },
+        ],
+      );
+    } else {
+      // Deleting bank-linked UPI
+      Alert.alert(
+        "Remove UPI ID",
+        `This UPI ID is linked to a bank account. Remove the bank account to remove this UPI.`,
+        [{ text: "OK", style: "default" }],
+      );
     }
   };
 
-  const deleteUpi = async (upiId: string) => {
-    Alert.alert("Remove UPI ID", "Are you sure you want to remove this UPI?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Remove",
-        style: "destructive",
-        onPress: async () => {
-          if (upiId === user?.upiId) {
-            await updateUser({ upiId: "" });
-            await loadAllData();
-            Alert.alert("Removed", "Primary UPI removed.");
-          } else {
-            Alert.alert("Info", "You cannot remove linked bank UPIs here.");
-          }
-        },
-      },
-    ]);
-  };
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor={PT.white} />
+        <View
+          style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
+        >
+          <Text style={{ color: PT.gray }}>Loading...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   // ==========================================
-  // PAYTM TEMPLATE UI COMPONENTS
+  // PAYTM-STYLE COMPONENTS
   // ==========================================
 
-  // 1. Profile Card (Paytm Style)
-  const ProfileCard = () => (
+  const PaytmHeader = () => (
+    <View style={styles.paytmHeader}>
+      <TouchableOpacity
+        onPress={() => router.back()}
+        style={styles.headerIconBtn}
+      >
+        <MaterialIcons name="arrow-back" size={24} color={PT.text} />
+      </TouchableOpacity>
+      <Image
+        source={{
+          uri: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcROL8NWJAxjnTyv9Cf-yW8RRCRDD9yoYbQdTnctEwvn7Q&s=10",
+        }}
+        style={styles.paytmLogo}
+        resizeMode="contain"
+      />
+      <TouchableOpacity
+        style={styles.headerIconBtn}
+        onPress={() => router.push("/help-support" as any)}
+      >
+        <MaterialIcons name="headset-mic" size={22} color={PT.text} />
+      </TouchableOpacity>
+    </View>
+  );
+
+  const ProfileHeroCard = () => (
     <TouchableOpacity
-      style={styles.profileCard}
+      style={styles.heroCard}
       onPress={() => setProfileModal(true)}
+      activeOpacity={0.9}
     >
-      <View style={styles.profileCardLeft}>
-        <View style={styles.profilePicWrapper}>
+      <View style={styles.heroLeft}>
+        <View style={styles.heroAvatarContainer}>
           {user?.profilePhotoUri ? (
             <Image
               source={{ uri: user.profilePhotoUri }}
-              style={styles.profilePic}
+              style={styles.heroAvatar}
             />
           ) : (
-            <View style={styles.profilePicPlaceholder}>
-              <MaterialIcons name="person" size={28} color="#fff" />
+            <View style={[styles.heroAvatar, styles.heroAvatarPlaceholder]}>
+              <Text style={styles.heroAvatarText}>
+                {user?.name
+                  ?.split(" ")
+                  .map((n) => n[0])
+                  .join("")
+                  .substring(0, 2)
+                  .toUpperCase() || "U"}
+              </Text>
             </View>
           )}
-          <View style={styles.profileEditIcon}>
-            <MaterialIcons name="edit" size={14} color="#fff" />
+          <View style={styles.heroAvatarBadge}>
+            <MaterialIcons name="edit" size={10} color={PT.white} />
           </View>
         </View>
-        <View style={styles.profileInfo}>
-          <Text style={styles.profileName}>{user?.name || "User"}</Text>
-          <Text style={styles.profileMobile}>{user?.mobile || "N/A"}</Text>
-          <Text style={styles.profileUpi}>UPI: {user?.upiId || "N/A"}</Text>
+        <View style={styles.heroInfo}>
+          <View style={styles.heroNameRow}>
+            <Text style={styles.heroName}>{user?.name || "User"}</Text>
+            <MaterialIcons name="verified" size={16} color={PT.blue} />
+          </View>
+          <Text style={styles.heroPhone}>+91 {user?.mobile || "N/A"}</Text>
+          <Text style={styles.heroUpi}>{user?.upiId || "Add UPI ID"}</Text>
         </View>
       </View>
       <MaterialIcons name="chevron-right" size={24} color="#C0C0C0" />
     </TouchableOpacity>
   );
 
-  // 2. Section Divider with Title (Paytm Style)
-  const SectionHeader = ({ title }: { title: string }) => (
-    <Text style={styles.sectionHeader}>{title}</Text>
-  );
-
-  // 3. List Item (Paytm Style)
-  const ListItem = ({
-    icon,
-    title,
-    subtitle,
-    onPress,
-    isDestructive = false,
-    showArrow = true,
-    rightElement,
-  }: {
-    icon: any;
-    title: string;
-    subtitle?: string;
-    onPress?: () => void;
-    isDestructive?: boolean;
-    showArrow?: boolean;
-    rightElement?: React.ReactNode;
-  }) => (
-    <TouchableOpacity
-      style={styles.listItem}
-      onPress={onPress}
-      activeOpacity={0.6}
-    >
-      <View style={styles.listItemLeft}>
-        <View style={styles.listIconWrapper}>
+  const BalanceCard = () => (
+    <View style={styles.balanceCard}>
+      <View style={styles.balanceCardTop}>
+        <View style={styles.balanceLabelRow}>
           <MaterialIcons
-            name={icon}
-            size={22}
-            color={isDestructive ? "#D32F2F" : "#002970"}
+            name="account-balance-wallet"
+            size={18}
+            color={PT.blue}
           />
+          <Text style={styles.balanceLabel}>Paytm Balance</Text>
         </View>
-        <View style={styles.listTextContainer}>
-          <Text
-            style={[styles.listTitle, isDestructive && styles.destructiveTitle]}
-          >
-            {title}
-          </Text>
-          {subtitle && <Text style={styles.listSubtitle}>{subtitle}</Text>}
-        </View>
+        <Text style={styles.balanceAmount}>{formatCurrency(balance)}</Text>
       </View>
-      <View style={styles.listItemRight}>
-        {rightElement}
-        {showArrow && (
-          <MaterialIcons name="chevron-right" size={24} color="#C0C0C0" />
-        )}
-      </View>
-    </TouchableOpacity>
-  );
-
-  // 4. Bank Card (Paytm Style)
-  const BankCard = ({
-    bank,
-    isPrimary,
-  }: {
-    bank: BankAccount;
-    isPrimary: boolean;
-  }) => (
-    <View style={styles.bankCard}>
-      <View style={styles.bankCardLeft}>
-        <View style={styles.bankIconWrapper}>
-          <MaterialIcons name="account-balance" size={24} color="#002970" />
-        </View>
-        <View style={styles.bankInfo}>
-          <View style={styles.bankNameRow}>
-            <Text style={styles.bankName}>{bank.bankName}</Text>
-            {isPrimary && (
-              <View style={styles.primaryChip}>
-                <Text style={styles.primaryChipText}>Primary</Text>
-              </View>
-            )}
-          </View>
-          <Text style={styles.bankDetail}>A/c No: {bank.accountNumber}</Text>
-          <Text style={styles.bankDetail}>IFSC: {bank.ifscCode}</Text>
-          {bank.upiId && (
-            <Text style={styles.bankDetail}>UPI: {bank.upiId}</Text>
-          )}
-        </View>
-      </View>
-      <View style={styles.bankActions}>
-        {!isPrimary && (
-          <TouchableOpacity
-            style={styles.bankActionBtn}
-            onPress={() => makePrimaryBank(bank.id)}
-          >
-            <Text style={styles.bankActionText}>Make Primary</Text>
-          </TouchableOpacity>
-        )}
-        {!isPrimary && (
-          <TouchableOpacity onPress={() => deleteBank(bank.id)}>
-            <MaterialIcons name="delete-outline" size={22} color="#D32F2F" />
-          </TouchableOpacity>
-        )}
+      <View style={styles.balanceActions}>
+        <TouchableOpacity
+          style={styles.balanceActionBtn}
+          onPress={() => router.push("/add-money" as any)}
+        >
+          <MaterialIcons name="add" size={16} color={PT.darkBlue} />
+          <Text style={styles.balanceActionText}>Add Money</Text>
+        </TouchableOpacity>
+        <View style={styles.balanceActionDivider} />
+        <TouchableOpacity
+          style={styles.balanceActionBtn}
+          onPress={() => router.push("/history" as any)}
+        >
+          <MaterialIcons name="send" size={16} color={PT.darkBlue} />
+          <Text style={styles.balanceActionText}>History</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
 
-  // 5. UPI Item (Paytm Style)
-  const UpiItem = ({ upi, isPrimary }: { upi: string; isPrimary: boolean }) => (
-    <View style={styles.upiItem}>
-      <View style={styles.upiItemLeft}>
-        <View style={styles.upiIconWrapper}>
-          <MaterialIcons name="payment" size={22} color="#002970" />
-        </View>
-        <View style={styles.upiInfo}>
-          <Text style={styles.upiText}>{upi}</Text>
-          {isPrimary && (
-            <View style={styles.primaryChip}>
-              <Text style={styles.primaryChipText}>Primary</Text>
+  const QuickActionsGrid = () => (
+    <View style={styles.quickActionsCard}>
+      <Text style={styles.cardTitle}>Quick Actions</Text>
+      <View style={styles.quickActionsRow}>
+        {[
+          {
+            icon: "receipt-long",
+            label: "History",
+            color: "#E3F2FD",
+            iconColor: PT.blue,
+            route: "/history",
+          },
+          {
+            icon: "account-balance",
+            label: "Bank",
+            color: "#E8F5E9",
+            iconColor: PT.green,
+            route: "",
+          },
+          {
+            icon: "qr-code-2",
+            label: "UPI IDs",
+            color: "#FFF3E0",
+            iconColor: PT.orange,
+            route: "",
+          },
+          {
+            icon: "security",
+            label: "Security",
+            color: "#F3E5F5",
+            iconColor: "#9C27B0",
+            route: "",
+          },
+        ].map((item, i) => (
+          <TouchableOpacity
+            key={i}
+            style={styles.quickActionItem}
+            onPress={() => {
+              if (item.route === "/history") router.push(item.route as any);
+              else if (item.label === "Bank") setBankModal(true);
+              else if (item.label === "UPI IDs") setUpiModal(true);
+              else if (item.label === "Security") setSecurityModal(true);
+            }}
+          >
+            <View
+              style={[styles.quickActionIcon, { backgroundColor: item.color }]}
+            >
+              <MaterialIcons
+                name={item.icon as any}
+                size={22}
+                color={item.iconColor}
+              />
             </View>
-          )}
-        </View>
+            <Text style={styles.quickActionLabel}>{item.label}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
-      {!isPrimary && (
-        <TouchableOpacity onPress={() => deleteUpi(upi)}>
-          <MaterialIcons name="delete-outline" size={22} color="#D32F2F" />
+    </View>
+  );
+
+  const SectionHeader = ({
+    title,
+    action,
+  }: {
+    title: string;
+    action?: { label: string; onPress: () => void };
+  }) => (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {action && (
+        <TouchableOpacity onPress={action.onPress}>
+          <Text style={styles.sectionAction}>{action.label}</Text>
         </TouchableOpacity>
       )}
     </View>
   );
 
-  // --- MODAL WRAPPER ---
-  const ModalWrapper = ({
-    visible,
-    onClose,
-    title,
-    children,
-  }: {
-    visible: boolean;
-    onClose: () => void;
-    title: string;
-    children: React.ReactNode;
-  }) => (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={onClose} style={styles.modalClose}>
-              <MaterialIcons name="close" size={24} color="#000" />
-            </TouchableOpacity>
-            <Text style={styles.modalTitle}>{title}</Text>
-            <View style={{ width: 24 }} />
-          </View>
-          <ScrollView
-            style={styles.modalBody}
-            showsVerticalScrollIndicator={false}
-          >
-            {children}
-          </ScrollView>
-        </View>
+  const BankListItem = ({ bank }: { bank: BankAccount }) => (
+    <View style={styles.listItem}>
+      <View style={[styles.listIcon, { backgroundColor: "#E8F0FE" }]}>
+        <MaterialIcons name="account-balance" size={20} color={PT.darkBlue} />
       </View>
-    </Modal>
-  );
-
-  // --- MODAL CONTENTS ---
-
-  // 1. EDIT PROFILE MODAL (Fully Dynamic + Fixed TS Error)
-  const ProfileModalContent = () => (
-    <View style={styles.modalForm}>
-      <TouchableOpacity
-        onPress={handleImageOptions}
-        style={styles.profileModalImageContainer}
-      >
-        <View style={styles.profileModalImageWrapper}>
-          {user?.profilePhotoUri ? (
-            <Image
-              source={{ uri: user.profilePhotoUri }}
-              style={styles.profileModalImage}
-            />
-          ) : (
-            <View style={styles.profileModalPlaceholder}>
-              <MaterialIcons name="person" size={40} color="#fff" />
+      <View style={styles.listContent}>
+        <View style={styles.listTitleRow}>
+          <Text style={styles.listTitle}>{bank.bankName}</Text>
+          {bank.isPrimary && (
+            <View style={styles.chip}>
+              <Text style={styles.chipText}>Primary</Text>
             </View>
           )}
-          <View style={styles.profileModalEditBadge}>
-            <MaterialIcons name="camera-alt" size={16} color="#fff" />
-          </View>
         </View>
-        <Text style={styles.profileModalImageText}>Tap to change photo</Text>
-      </TouchableOpacity>
-
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Full Name</Text>
-        <TextInput
-          style={styles.input}
-          value={editName}
-          onChangeText={setEditName}
-          placeholder="Enter your full name"
-        />
+        <Text style={styles.listSubtitle}>A/c: {bank.accountNumber}</Text>
       </View>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Mobile Number</Text>
-        <TextInput
-          style={styles.input}
-          value={editMobile}
-          onChangeText={setEditMobile}
-          placeholder="Enter mobile number"
-          keyboardType="phone-pad"
-        />
-      </View>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Email Address</Text>
-        <TextInput
-          style={styles.input}
-          value={editEmail}
-          onChangeText={setEditEmail}
-          placeholder="Enter email address"
-          keyboardType="email-address"
-        />
-      </View>
-      <View style={styles.row}>
-        <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-          <Text style={styles.inputLabel}>Date of Birth</Text>
-          <TextInput
-            style={styles.input}
-            value={editDob}
-            onChangeText={setEditDob}
-            placeholder="DD/MM/YYYY"
-          />
-        </View>
-        <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-          <Text style={styles.inputLabel}>Gender</Text>
-          <TextInput
-            style={styles.input}
-            value={editGender}
-            onChangeText={setEditGender}
-            placeholder="Male/Female/Other"
-          />
-        </View>
-      </View>
-      <TouchableOpacity style={styles.saveBtn} onPress={saveProfile}>
-        <Text style={styles.saveBtnText}>Save Profile</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  // 2. BANK MODAL (Fully Dynamic)
-  const BankModalContent = () => (
-    <View style={styles.modalForm}>
-      <View style={styles.bankListSection}>
-        {banks.map((bank) => (
-          <BankCard key={bank.id} bank={bank} isPrimary={bank.isPrimary} />
-        ))}
-      </View>
-      <View style={styles.divider} />
-      <Text style={styles.addSectionTitle}>Add New Bank Account</Text>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Bank Name</Text>
-        <TextInput
-          style={styles.input}
-          value={newBankName}
-          onChangeText={setNewBankName}
-          placeholder="Enter bank name"
-        />
-      </View>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>Account Number</Text>
-        <TextInput
-          style={styles.input}
-          value={newAccount}
-          onChangeText={setNewAccount}
-          placeholder="Enter account number"
-          keyboardType="numeric"
-        />
-      </View>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>IFSC Code</Text>
-        <TextInput
-          style={styles.input}
-          value={newIfsc}
-          onChangeText={setNewIfsc}
-          placeholder="Enter IFSC code"
-        />
-      </View>
-      <TouchableOpacity style={styles.saveBtn} onPress={addBank}>
-        <Text style={styles.saveBtnText}>Add Bank Account</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  // 3. UPI MODAL (Fully Dynamic)
-  const UpiModalContent = () => (
-    <View style={styles.modalForm}>
-      <View style={styles.upiListSection}>
-        {upiIds.map((item) => (
-          <UpiItem key={item.id} upi={item.upi} isPrimary={item.isPrimary} />
-        ))}
-      </View>
-      <View style={styles.divider} />
-      <Text style={styles.addSectionTitle}>Add New UPI ID</Text>
-      <View style={styles.inputGroup}>
-        <Text style={styles.inputLabel}>UPI ID</Text>
-        <TextInput
-          style={styles.input}
-          value={newUpi}
-          onChangeText={setNewUpi}
-          placeholder="Enter UPI ID (e.g., name@upi)"
-        />
-      </View>
-      <TouchableOpacity style={styles.saveBtn} onPress={addUpi}>
-        <Text style={styles.saveBtnText}>Add UPI ID</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  // 4. SECURITY MODAL
-  const SecurityModalContent = () => (
-    <View style={styles.modalForm}>
-      <View style={styles.securityItem}>
-        <View style={styles.securityItemLeft}>
-          <Text style={styles.securityTitle}>Two-Factor Authentication</Text>
-          <Text style={styles.securitySubtitle}>
-            Add an extra layer of security
-          </Text>
-        </View>
-        <Switch
-          value={twoFactor}
-          onValueChange={setTwoFactor}
-          trackColor={{ false: "#ccc", true: "#00BAF2" }}
-        />
-      </View>
-      <View style={styles.divider} />
-      <View style={styles.securityItem}>
-        <View style={styles.securityItemLeft}>
-          <Text style={styles.securityTitle}>Biometric Login</Text>
-          <Text style={styles.securitySubtitle}>
-            Use fingerprint or face ID
-          </Text>
-        </View>
-        <Switch
-          value={biometric}
-          onValueChange={setBiometric}
-          trackColor={{ false: "#ccc", true: "#00BAF2" }}
-        />
-      </View>
-      <View style={styles.divider} />
-      <TouchableOpacity
-        style={styles.securityActionBtn}
-        onPress={() => router.push("/pocket-money")}
-      >
-        <Text style={styles.securityActionText}>Change UPI PIN</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  // --- LOADING STATE ---
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-        <View
-          style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
+      {!bank.isPrimary && (
+        <TouchableOpacity
+          onPress={() => deleteBank(bank.id)}
+          style={styles.listAction}
         >
-          <Text style={{ color: "#666" }}>Loading Profile...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+          <MaterialIcons name="delete-outline" size={20} color={PT.red} />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
 
-  // --- MAIN RENDER ---
+  // ✅ UPI LIST ITEM WITH DELETE - DITTO PAYTM
+  const UpiListItem = ({
+    item,
+  }: {
+    item: { id: string; upi: string; isPrimary: boolean };
+  }) => (
+    <View style={styles.listItem}>
+      <View
+        style={[
+          styles.listIcon,
+          { backgroundColor: item.isPrimary ? "#E8F5E9" : "#E8F0FE" },
+        ]}
+      >
+        <MaterialIcons
+          name="qr-code-2"
+          size={20}
+          color={item.isPrimary ? PT.green : PT.darkBlue}
+        />
+      </View>
+      <View style={styles.listContent}>
+        <View style={styles.listTitleRow}>
+          <Text style={styles.listTitle}>{item.upi}</Text>
+          {item.isPrimary && (
+            <View style={[styles.chip, { backgroundColor: "#E8F5E9" }]}>
+              <Text style={[styles.chipText, { color: PT.green }]}>
+                Primary
+              </Text>
+            </View>
+          )}
+        </View>
+        <Text style={styles.listSubtitle}>
+          {item.isPrimary ? "Default UPI ID" : "Linked to Bank"}
+        </Text>
+      </View>
+      {/* ✅ DELETE BUTTON - ALWAYS VISIBLE */}
+      <TouchableOpacity
+        onPress={() => deleteUpi(item.id, item.upi)}
+        style={styles.listAction}
+      >
+        <MaterialIcons name="delete-outline" size={20} color={PT.red} />
+      </TouchableOpacity>
+    </View>
+  );
+
+  const MenuItem = ({ icon, title, subtitle, onPress, rightElement }: any) => (
+    <TouchableOpacity
+      style={styles.menuItem}
+      onPress={onPress}
+      activeOpacity={0.6}
+    >
+      <View style={[styles.listIcon, { backgroundColor: PT.lightGray }]}>
+        <MaterialIcons name={icon} size={20} color={PT.darkBlue} />
+      </View>
+      <View style={styles.listContent}>
+        <Text style={styles.listTitle}>{title}</Text>
+        {subtitle && <Text style={styles.listSubtitle}>{subtitle}</Text>}
+      </View>
+      {rightElement || (
+        <MaterialIcons name="chevron-right" size={22} color="#C0C0C0" />
+      )}
+    </TouchableOpacity>
+  );
+
+  // ==========================================
+  // MAIN RENDER
+  // ==========================================
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle="dark-content" backgroundColor={PT.white} />
 
-      {/* --- HEADER (Paytm Style) --- */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-          <MaterialIcons name="arrow-back" size={24} color="#000" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Profile Settings</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <PaytmHeader />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={{ paddingBottom: 40 }}
       >
-        {/* --- PROFILE CARD --- */}
-        <ProfileCard />
+        <Animated.View style={{ opacity: fadeAnim }}>
+          <ProfileHeroCard />
+          <BalanceCard />
+          <QuickActionsGrid />
 
-        {/* --- BANK ACCOUNTS --- */}
-        <SectionHeader title="Bank Accounts" />
-        <View style={styles.listCard}>
-          {banks.map((bank) => (
-            <BankCard key={bank.id} bank={bank} isPrimary={bank.isPrimary} />
-          ))}
-          <TouchableOpacity
-            style={styles.addMoreBtn}
-            onPress={() => setBankModal(true)}
-          >
-            <MaterialIcons name="add" size={20} color="#00BAF2" />
-            <Text style={styles.addMoreText}>Add Another Bank Account</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* --- UPI IDs --- */}
-        <SectionHeader title="UPI IDs" />
-        <View style={styles.listCard}>
-          {upiIds.map((item) => (
-            <UpiItem key={item.id} upi={item.upi} isPrimary={item.isPrimary} />
-          ))}
-          <TouchableOpacity
-            style={styles.addMoreBtn}
-            onPress={() => setUpiModal(true)}
-          >
-            <MaterialIcons name="add" size={20} color="#00BAF2" />
-            <Text style={styles.addMoreText}>Add Another UPI ID</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* --- SECURITY --- */}
-        <SectionHeader title="Security" />
-        <View style={styles.listCard}>
-          <ListItem
-            icon="security"
-            title="Security & Privacy"
-            subtitle="Biometric, UPI PIN"
-            onPress={() => setSecurityModal(true)}
+          {/* Bank Accounts */}
+          <SectionHeader
+            title="Bank Accounts"
+            action={{ label: "Manage", onPress: () => setBankModal(true) }}
           />
-        </View>
+          <View style={styles.whiteCard}>
+            {banks.length === 0 ? (
+              <View style={styles.emptyState}>
+                <MaterialIcons name="account-balance" size={32} color="#DDD" />
+                <Text style={styles.emptyText}>No bank accounts linked</Text>
+                <TouchableOpacity
+                  style={styles.emptyBtn}
+                  onPress={() => setBankModal(true)}
+                >
+                  <Text style={styles.emptyBtnText}>Link Bank Account</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <>
+                {banks.slice(0, 2).map((b) => (
+                  <BankListItem key={b.id} bank={b} />
+                ))}
+                {banks.length > 2 && (
+                  <TouchableOpacity
+                    style={styles.viewAllBtn}
+                    onPress={() => setBankModal(true)}
+                  >
+                    <Text style={styles.viewAllText}>
+                      View all {banks.length} accounts
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </>
+            )}
+          </View>
 
-        {/* --- KYC --- */}
-        <SectionHeader title="KYC" />
-        <View style={styles.listCard}>
-          <View style={styles.kycCard}>
-            <View style={styles.kycCardLeft}>
-              <MaterialIcons name="verified-user" size={24} color="#14AE5C" />
-              <View style={styles.kycCardInfo}>
-                <Text style={styles.kycCardTitle}>KYC Verified</Text>
-                <Text style={styles.kycCardSub}>
-                  PAN: {panNumber} • Aadhaar: {aadhaarNumber}
+          {/* UPI IDs - WITH DELETE */}
+          <SectionHeader
+            title="UPI IDs"
+            action={{ label: "Manage", onPress: () => setUpiModal(true) }}
+          />
+          <View style={styles.whiteCard}>
+            {upiIds.length === 0 ? (
+              <View style={styles.emptyState}>
+                <MaterialIcons name="qr-code-2" size={32} color="#DDD" />
+                <Text style={styles.emptyText}>No UPI IDs added</Text>
+                <TouchableOpacity
+                  style={styles.emptyBtn}
+                  onPress={() => setUpiModal(true)}
+                >
+                  <Text style={styles.emptyBtnText}>Add UPI ID</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              upiIds.map((u) => <UpiListItem key={u.id} item={u} />)
+            )}
+          </View>
+
+          {/* Settings */}
+          <SectionHeader title="Settings & Preferences" />
+          <View style={styles.whiteCard}>
+            <MenuItem
+              icon="security"
+              title="Security & Privacy"
+              subtitle="2FA, Biometric, UPI PIN"
+              onPress={() => setSecurityModal(true)}
+            />
+            <View style={styles.divider} />
+            <View style={styles.menuItem}>
+              <View
+                style={[styles.listIcon, { backgroundColor: PT.lightGray }]}
+              >
+                <MaterialIcons
+                  name="notifications"
+                  size={20}
+                  color={PT.darkBlue}
+                />
+              </View>
+              <View style={styles.listContent}>
+                <Text style={styles.listTitle}>Notifications</Text>
+                <Text style={styles.listSubtitle}>Payment alerts & offers</Text>
+              </View>
+              <Switch
+                value={notifications}
+                onValueChange={setNotifications}
+                trackColor={{ false: "#DDD", true: PT.blue }}
+                thumbColor={PT.white}
+              />
+            </View>
+            <View style={styles.divider} />
+            <MenuItem
+              icon="language"
+              title="Language"
+              subtitle="English"
+              onPress={() => Alert.alert("Coming Soon")}
+            />
+            <View style={styles.divider} />
+            <MenuItem
+              icon="dark-mode"
+              title="Appearance"
+              subtitle="Light mode"
+              onPress={() => Alert.alert("Coming Soon")}
+            />
+            <View style={styles.divider} />
+            <MenuItem
+              icon="support-agent"
+              title="Help & Support"
+              subtitle="FAQs, Contact us"
+              onPress={() => router.push("/help" as any)}
+            />
+            <View style={styles.divider} />
+            <MenuItem
+              icon="info"
+              title="About Paytm"
+              subtitle={`Version 10.8.0`}
+              onPress={() =>
+                Alert.alert("Paytm", "India's Most Trusted Payments App")
+              }
+            />
+          </View>
+
+          {/* KYC Section */}
+          <SectionHeader title="KYC Details" />
+          <View style={styles.whiteCard}>
+            <View style={styles.kycStatusRow}>
+              <MaterialIcons name="verified-user" size={24} color={PT.green} />
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text style={styles.kycTitle}>Full KYC Verified</Text>
+                <Text style={styles.kycSubtitle}>
+                  PAN: AYUCH2702H • Aadhaar: XXXX-XXXX-8577
+                </Text>
+              </View>
+              <View style={[styles.chip, { backgroundColor: "#E8F5E9" }]}>
+                <Text style={[styles.chipText, { color: PT.green }]}>
+                  Active
                 </Text>
               </View>
             </View>
-            <TouchableOpacity>
-              <Text style={styles.kycCardAction}>Update</Text>
-            </TouchableOpacity>
           </View>
-        </View>
 
-        {/* --- APP SETTINGS --- */}
-        <SectionHeader title="App Settings" />
-        <View style={styles.listCard}>
-          <ListItem
-            icon="language"
-            title="Language"
-            subtitle={`Current: ${selectedLanguage}`}
-            onPress={() =>
-              Alert.alert(
-                "Coming Soon",
-                "Language selection will be added later.",
-              )
-            }
-          />
-          <View style={styles.listDivider} />
-          <ListItem
-            icon="info"
-            title="App Version"
-            subtitle={appVersion}
-            showArrow={false}
-          />
-          <View style={styles.listDivider} />
-          <ListItem
-            icon="logout"
-            title="Logout"
-            subtitle="Logout from this device"
+          {/* Logout */}
+          <TouchableOpacity
+            style={styles.logoutBtn}
             onPress={() => {
               Alert.alert("Logout", "Are you sure you want to logout?", [
                 { text: "Cancel", style: "cancel" },
@@ -845,352 +742,742 @@ export default function ProfileSettingsScreen() {
                 },
               ]);
             }}
-            isDestructive={true}
-          />
-        </View>
+          >
+            <MaterialIcons name="logout" size={20} color={PT.red} />
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
 
-        <View style={{ height: 40 }} />
+          {/* Footer */}
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Paytm</Text>
+            <Text style={styles.footerDivider}>|</Text>
+            <Text style={styles.footerSubtext}>
+              India's Most Trusted Payments App
+            </Text>
+          </View>
+        </Animated.View>
       </ScrollView>
 
-      {/* --- MODALS --- */}
-      <ModalWrapper
+      {/* ========================================== */}
+      {/* MODALS */}
+      {/* ========================================== */}
+
+      {/* Edit Profile Modal */}
+      <Modal
         visible={profileModal}
-        onClose={() => setProfileModal(false)}
-        title="Edit Profile"
+        transparent
+        animationType="slide"
+        onRequestClose={() => setProfileModal(false)}
       >
-        <ProfileModalContent />
-      </ModalWrapper>
-      <ModalWrapper
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Edit Profile</Text>
+              <TouchableOpacity onPress={() => setProfileModal(false)}>
+                <MaterialIcons name="close" size={24} color={PT.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ padding: 20 }}>
+              <TouchableOpacity
+                onPress={handleImageOptions}
+                style={styles.modalAvatarContainer}
+              >
+                {user?.profilePhotoUri ? (
+                  <Image
+                    source={{ uri: user.profilePhotoUri }}
+                    style={styles.modalAvatar}
+                  />
+                ) : (
+                  <View
+                    style={[styles.modalAvatar, styles.modalAvatarPlaceholder]}
+                  >
+                    <MaterialIcons name="person" size={36} color={PT.white} />
+                  </View>
+                )}
+                <View style={styles.modalAvatarBadge}>
+                  <MaterialIcons name="camera-alt" size={14} color={PT.white} />
+                </View>
+                <Text style={styles.modalAvatarLabel}>Change Photo</Text>
+              </TouchableOpacity>
+
+              <Text style={styles.inputLabel}>Full Name</Text>
+              <TextInput
+                style={styles.input}
+                value={editName}
+                onChangeText={setEditName}
+                placeholder="Enter your full name"
+                placeholderTextColor="#999"
+              />
+
+              <Text style={styles.inputLabel}>Mobile Number</Text>
+              <TextInput
+                style={styles.input}
+                value={editMobile}
+                onChangeText={setEditMobile}
+                placeholder="Enter mobile number"
+                keyboardType="phone-pad"
+                placeholderTextColor="#999"
+              />
+
+              <Text style={styles.inputLabel}>Email Address</Text>
+              <TextInput
+                style={styles.input}
+                value="user@email.com"
+                editable={false}
+                placeholderTextColor="#999"
+              />
+
+              <TouchableOpacity style={styles.saveBtn} onPress={saveProfile}>
+                <Text style={styles.saveBtnText}>Save Changes</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Bank Modal */}
+      <Modal
         visible={bankModal}
-        onClose={() => setBankModal(false)}
-        title="Bank Accounts"
+        transparent
+        animationType="slide"
+        onRequestClose={() => setBankModal(false)}
       >
-        <BankModalContent />
-      </ModalWrapper>
-      <ModalWrapper
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Bank Accounts</Text>
+              <TouchableOpacity onPress={() => setBankModal(false)}>
+                <MaterialIcons name="close" size={24} color={PT.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ padding: 20 }}>
+              {banks.map((b) => (
+                <View key={b.id} style={styles.bankModalItem}>
+                  <View
+                    style={[styles.listIcon, { backgroundColor: "#E8F0FE" }]}
+                  >
+                    <MaterialIcons
+                      name="account-balance"
+                      size={20}
+                      color={PT.darkBlue}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.listTitle}>
+                      {b.bankName} {b.isPrimary ? "⭐" : ""}
+                    </Text>
+                    <Text style={styles.listSubtitle}>
+                      A/c: {b.accountNumber} | IFSC: {b.ifscCode}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    {!b.isPrimary && (
+                      <TouchableOpacity
+                        onPress={() => makePrimary(b.id)}
+                        style={styles.smallBtn}
+                      >
+                        <Text style={styles.smallBtnText}>Set Primary</Text>
+                      </TouchableOpacity>
+                    )}
+                    {!b.isPrimary && (
+                      <TouchableOpacity onPress={() => deleteBank(b.id)}>
+                        <MaterialIcons
+                          name="delete-outline"
+                          size={20}
+                          color={PT.red}
+                        />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              ))}
+              <View style={styles.divider} />
+              <Text style={[styles.inputLabel, { marginTop: 8 }]}>
+                Link New Bank Account
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Bank Name (e.g. SBI)"
+                value={newBankName}
+                onChangeText={setNewBankName}
+                placeholderTextColor="#999"
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Account Number"
+                value={newAccount}
+                onChangeText={setNewAccount}
+                keyboardType="numeric"
+                placeholderTextColor="#999"
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="IFSC Code"
+                value={newIfsc}
+                onChangeText={setNewIfsc}
+                autoCapitalize="characters"
+                placeholderTextColor="#999"
+              />
+              <TouchableOpacity style={styles.saveBtn} onPress={addBank}>
+                <Text style={styles.saveBtnText}>Link Bank Account</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ✅ UPI MODAL - WITH DELETE - DITTO PAYTM */}
+      <Modal
         visible={upiModal}
-        onClose={() => setUpiModal(false)}
-        title="UPI IDs"
+        transparent
+        animationType="slide"
+        onRequestClose={() => setUpiModal(false)}
       >
-        <UpiModalContent />
-      </ModalWrapper>
-      <ModalWrapper
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>UPI IDs</Text>
+              <TouchableOpacity onPress={() => setUpiModal(false)}>
+                <MaterialIcons name="close" size={24} color={PT.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ padding: 20 }}>
+              {upiIds.map((u) => (
+                <View key={u.id} style={styles.bankModalItem}>
+                  <View
+                    style={[
+                      styles.listIcon,
+                      { backgroundColor: u.isPrimary ? "#E8F5E9" : "#E8F0FE" },
+                    ]}
+                  >
+                    <MaterialIcons
+                      name="qr-code-2"
+                      size={20}
+                      color={u.isPrimary ? PT.green : PT.darkBlue}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <Text style={styles.listTitle}>{u.upi}</Text>
+                      {u.isPrimary && (
+                        <View
+                          style={[styles.chip, { backgroundColor: "#E8F5E9" }]}
+                        >
+                          <Text style={[styles.chipText, { color: PT.green }]}>
+                            Primary
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={styles.listSubtitle}>
+                      {u.isPrimary
+                        ? "Default UPI ID"
+                        : "Linked to Bank Account"}
+                    </Text>
+                  </View>
+                  {/* ✅ DELETE BUTTON IN MODAL */}
+                  <TouchableOpacity onPress={() => deleteUpi(u.id, u.upi)}>
+                    <MaterialIcons
+                      name="delete-outline"
+                      size={20}
+                      color={PT.red}
+                    />
+                  </TouchableOpacity>
+                </View>
+              ))}
+              <View style={styles.divider} />
+              <Text style={[styles.inputLabel, { marginTop: 8 }]}>
+                Add New UPI ID
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="yourname@okaxis"
+                value={newUpi}
+                onChangeText={setNewUpi}
+                autoCapitalize="none"
+                placeholderTextColor="#999"
+              />
+              <TouchableOpacity style={styles.saveBtn} onPress={addUpi}>
+                <Text style={styles.saveBtnText}>Add UPI ID</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Security Modal */}
+      <Modal
         visible={securityModal}
-        onClose={() => setSecurityModal(false)}
-        title="Security"
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSecurityModal(false)}
       >
-        <SecurityModalContent />
-      </ModalWrapper>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Security & Privacy</Text>
+              <TouchableOpacity onPress={() => setSecurityModal(false)}>
+                <MaterialIcons name="close" size={24} color={PT.text} />
+              </TouchableOpacity>
+            </View>
+            <View style={{ padding: 20 }}>
+              <View style={styles.securityItem}>
+                <MaterialIcons name="lock" size={22} color={PT.darkBlue} />
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.listTitle}>
+                    Two-Factor Authentication
+                  </Text>
+                  <Text style={styles.listSubtitle}>
+                    Add an extra layer of security
+                  </Text>
+                </View>
+                <Switch
+                  value={twoFactor}
+                  onValueChange={setTwoFactor}
+                  trackColor={{ false: "#DDD", true: PT.blue }}
+                  thumbColor={PT.white}
+                />
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.securityItem}>
+                <MaterialIcons
+                  name="fingerprint"
+                  size={22}
+                  color={PT.darkBlue}
+                />
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.listTitle}>Biometric Login</Text>
+                  <Text style={styles.listSubtitle}>
+                    Use fingerprint or face ID
+                  </Text>
+                </View>
+                <Switch
+                  value={biometric}
+                  onValueChange={setBiometric}
+                  trackColor={{ false: "#DDD", true: PT.blue }}
+                  thumbColor={PT.white}
+                />
+              </View>
+              <View style={styles.divider} />
+              <TouchableOpacity
+                style={styles.securityActionBtn}
+                onPress={() => Alert.alert("Coming Soon")}
+              >
+                <MaterialIcons
+                  name="lock-reset"
+                  size={20}
+                  color={PT.darkBlue}
+                />
+                <Text style={styles.securityActionText}>Change UPI PIN</Text>
+                <MaterialIcons name="chevron-right" size={20} color="#C0C0C0" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.securityActionBtn}
+                onPress={() => Alert.alert("Coming Soon")}
+              >
+                <MaterialIcons name="history" size={20} color={PT.darkBlue} />
+                <Text style={styles.securityActionText}>Login Activity</Text>
+                <MaterialIcons name="chevron-right" size={20} color="#C0C0C0" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.securityActionBtn, { borderColor: "#FFCDD2" }]}
+                onPress={() =>
+                  Alert.alert("Delete Account", "This action cannot be undone.")
+                }
+              >
+                <MaterialIcons name="delete-forever" size={20} color={PT.red} />
+                <Text style={[styles.securityActionText, { color: PT.red }]}>
+                  Delete Account
+                </Text>
+                <MaterialIcons name="chevron-right" size={20} color="#C0C0C0" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 // ==========================================
-// EXACT PAYTM UI STYLES
+// PAYTM STYLES
 // ==========================================
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F5F7FA" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F0F0F0",
-  },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: 18, fontWeight: "700", color: "#000" },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40 },
+  container: { flex: 1, backgroundColor: PT.bg },
 
-  // --- PROFILE CARD ---
-  profileCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 16,
+  // Header
+  paytmHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
+    backgroundColor: PT.white,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: PT.border,
   },
-  profileCardLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
-  profilePicWrapper: { position: "relative", marginRight: 16 },
-  profilePic: { width: 60, height: 60, borderRadius: 30 },
-  profilePicPlaceholder: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: "#002970",
+  headerIconBtn: {
+    width: 40,
+    height: 40,
     justifyContent: "center",
     alignItems: "center",
   },
-  profileEditIcon: {
+  paytmLogo: { width: 200, height: 45 },
+
+  // Hero Card
+  heroCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: PT.white,
+    marginHorizontal: 14,
+    marginTop: 14,
+    borderRadius: 16,
+    padding: 16,
+    justifyContent: "space-between",
+  },
+  heroLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
+  heroAvatarContainer: { position: "relative" },
+  heroAvatar: { width: 56, height: 56, borderRadius: 28 },
+  heroAvatarPlaceholder: {
+    backgroundColor: PT.darkBlue,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  heroAvatarText: { color: PT.white, fontSize: 20, fontWeight: "700" },
+  heroAvatarBadge: {
     position: "absolute",
     bottom: -2,
     right: -2,
-    backgroundColor: "#00BAF2",
-    borderRadius: 12,
-    padding: 4,
+    backgroundColor: PT.blue,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    justifyContent: "center",
+    alignItems: "center",
     borderWidth: 2,
-    borderColor: "#FFF",
+    borderColor: PT.white,
   },
-  profileInfo: { flex: 1 },
-  profileName: { fontSize: 18, fontWeight: "700", color: "#000" },
-  profileMobile: { fontSize: 14, color: "#666", marginTop: 2 },
-  profileUpi: { fontSize: 13, color: "#888", marginTop: 1 },
+  heroInfo: { marginLeft: 14, flex: 1 },
+  heroNameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  heroName: { fontSize: 17, fontWeight: "700", color: PT.text },
+  heroPhone: { fontSize: 13, color: PT.gray, marginTop: 2 },
+  heroUpi: { fontSize: 12, color: PT.blue, marginTop: 2 },
 
-  // --- SECTION HEADER ---
-  sectionHeader: {
-    fontSize: 16,
+  // Balance Card
+  balanceCard: {
+    backgroundColor: PT.white,
+    marginHorizontal: 14,
+    marginTop: 12,
+    borderRadius: 16,
+    padding: 16,
+  },
+  balanceCardTop: { marginBottom: 14 },
+  balanceLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 6,
+  },
+  balanceLabel: { fontSize: 13, color: PT.gray, fontWeight: "500" },
+  balanceAmount: { fontSize: 28, fontWeight: "800", color: PT.text },
+  balanceActions: {
+    flexDirection: "row",
+    borderTopWidth: 1,
+    borderTopColor: PT.border,
+    paddingTop: 12,
+  },
+  balanceActionBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+  },
+  balanceActionDivider: { width: 1, backgroundColor: PT.border },
+  balanceActionText: { fontSize: 13, fontWeight: "600", color: PT.darkBlue },
+
+  // Quick Actions
+  quickActionsCard: {
+    backgroundColor: PT.white,
+    marginHorizontal: 14,
+    marginTop: 12,
+    borderRadius: 16,
+    padding: 16,
+  },
+  cardTitle: {
+    fontSize: 14,
     fontWeight: "700",
-    color: "#000",
-    marginBottom: 12,
-    marginTop: 8,
+    color: PT.text,
+    marginBottom: 14,
+  },
+  quickActionsRow: { flexDirection: "row", justifyContent: "space-between" },
+  quickActionItem: { alignItems: "center", width: "22%" },
+  quickActionIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  quickActionLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: PT.text,
+    textAlign: "center",
   },
 
-  // --- LIST CARD ---
-  listCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
+  // Section
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    marginTop: 22,
+    marginBottom: 10,
+  },
+  sectionTitle: { fontSize: 15, fontWeight: "700", color: PT.text },
+  sectionAction: { fontSize: 13, fontWeight: "600", color: PT.blue },
+
+  // White Card
+  whiteCard: {
+    backgroundColor: PT.white,
+    marginHorizontal: 14,
+    borderRadius: 16,
     overflow: "hidden",
-    marginBottom: 16,
   },
 
-  // --- LIST ITEM ---
+  // List Item
   listItem: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 16,
-    paddingHorizontal: 16,
+    padding: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: PT.border,
   },
-  listItemLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
-  listIconWrapper: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#F3F4F6",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
-  listTextContainer: { flex: 1 },
-  listTitle: { fontSize: 15, fontWeight: "600", color: "#000" },
-  destructiveTitle: { color: "#D32F2F" },
-  listSubtitle: { fontSize: 13, color: "#888", marginTop: 2 },
-  listItemRight: { flexDirection: "row", alignItems: "center", gap: 8 },
-  listDivider: { height: 1, backgroundColor: "#F0F0F0", marginHorizontal: 16 },
-
-  // --- BANK CARD ---
-  bankCard: { padding: 16, borderBottomWidth: 1, borderBottomColor: "#F0F0F0" },
-  bankCardLeft: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 12,
-  },
-  bankIconWrapper: {
+  listIcon: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#E8F0FE",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 12,
   },
-  bankInfo: { flex: 1 },
-  bankNameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  bankName: { fontSize: 15, fontWeight: "600", color: "#000" },
-  primaryChip: {
-    backgroundColor: "#E8F5E9",
+  listContent: { flex: 1 },
+  listTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  listTitle: { fontSize: 14, fontWeight: "600", color: PT.text },
+  listSubtitle: { fontSize: 12, color: PT.gray, marginTop: 2 },
+  listAction: { padding: 8 },
+
+  // Chip
+  chip: {
+    backgroundColor: "#E8F0FE",
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 12,
+    borderRadius: 10,
+    alignSelf: "flex-start",
+    marginTop: 2,
   },
-  primaryChipText: { fontSize: 10, color: "#2E7D32", fontWeight: "600" },
-  bankDetail: { fontSize: 13, color: "#666", marginTop: 2 },
-  bankActions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    gap: 16,
-  },
-  bankActionBtn: {
-    backgroundColor: "#E8F0FE",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  bankActionText: { fontSize: 12, color: "#002970", fontWeight: "600" },
+  chipText: { fontSize: 10, fontWeight: "600", color: PT.darkBlue },
 
-  // --- UPI ITEM ---
-  upiItem: {
+  // View All
+  viewAllBtn: {
+    padding: 14,
+    alignItems: "center",
+    borderTopWidth: 1,
+    borderTopColor: PT.border,
+  },
+  viewAllText: { fontSize: 13, fontWeight: "600", color: PT.blue },
+
+  // Empty State
+  emptyState: { padding: 24, alignItems: "center" },
+  emptyText: { fontSize: 13, color: PT.gray, marginTop: 8, marginBottom: 12 },
+  emptyBtn: {
+    backgroundColor: PT.blue,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  emptyBtnText: { color: PT.white, fontSize: 13, fontWeight: "600" },
+
+  // Menu Item
+  menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F0F0F0",
+    padding: 14,
   },
-  upiItemLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
-  upiIconWrapper: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#E8F0FE",
+  divider: { height: 1, backgroundColor: PT.border, marginHorizontal: 14 },
+
+  // KYC
+  kycStatusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+  },
+  kycTitle: { fontSize: 14, fontWeight: "600", color: PT.text },
+  kycSubtitle: { fontSize: 12, color: PT.gray, marginTop: 2 },
+
+  // Logout
+  logoutBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginHorizontal: 14,
+    marginTop: 24,
+    padding: 16,
+    backgroundColor: PT.white,
+    borderRadius: 16,
+    gap: 8,
+  },
+  logoutText: { fontSize: 15, fontWeight: "600", color: PT.red },
+
+  // Footer
+  footer: {
+    flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+    marginTop: 20,
+    gap: 6,
   },
-  upiInfo: { flex: 1 },
-  upiText: { fontSize: 15, fontWeight: "600", color: "#000" },
+  footerText: { fontSize: 13, fontWeight: "700", color: PT.darkBlue },
+  footerDivider: { fontSize: 13, color: "#CCC" },
+  footerSubtext: { fontSize: 11, color: PT.gray },
 
-  // --- ADD MORE BUTTON ---
-  addMoreBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: "#F0F0F0",
-  },
-  addMoreText: {
-    fontSize: 14,
-    color: "#00BAF2",
-    fontWeight: "500",
-    marginLeft: 8,
-  },
-
-  // --- KYC CARD ---
-  kycCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 16,
-  },
-  kycCardLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
-  kycCardInfo: { marginLeft: 12, flex: 1 },
-  kycCardTitle: { fontSize: 15, fontWeight: "600", color: "#000" },
-  kycCardSub: { fontSize: 13, color: "#666", marginTop: 2 },
-  kycCardAction: { fontSize: 14, color: "#002970", fontWeight: "600" },
-
-  // --- MODAL ---
+  // Modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(0,0,0,0.4)",
     justifyContent: "flex-end",
   },
-  modalContent: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    minHeight: "60%",
-    maxHeight: "90%",
+  modalContainer: {
+    backgroundColor: PT.white,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: "88%",
+  },
+  modalHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#DDD",
+    alignSelf: "center",
+    marginTop: 10,
   },
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#F0F0F0",
+    borderBottomColor: PT.border,
   },
-  modalClose: { padding: 4 },
-  modalTitle: { fontSize: 18, fontWeight: "700", color: "#000" },
-  modalBody: { padding: 20 },
-  modalForm: { gap: 16 },
+  modalTitle: { fontSize: 18, fontWeight: "700", color: PT.text },
 
-  // --- INPUTS ---
-  inputGroup: { gap: 6 },
-  inputLabel: { fontSize: 14, fontWeight: "600", color: "#333" },
+  // Modal Avatar
+  modalAvatarContainer: { alignItems: "center", marginBottom: 20 },
+  modalAvatar: { width: 80, height: 80, borderRadius: 40 },
+  modalAvatarPlaceholder: {
+    backgroundColor: PT.darkBlue,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalAvatarBadge: {
+    position: "absolute",
+    bottom: 0,
+    right: "35%",
+    backgroundColor: PT.blue,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 3,
+    borderColor: PT.white,
+  },
+  modalAvatarLabel: {
+    color: PT.blue,
+    fontSize: 13,
+    fontWeight: "500",
+    marginTop: 10,
+  },
+
+  // Inputs
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: PT.text,
+    marginBottom: 6,
+    marginTop: 14,
+  },
   input: {
     borderWidth: 1,
     borderColor: "#E0E0E0",
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: "#000",
-    backgroundColor: "#F9F9F9",
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    fontSize: 15,
+    color: PT.text,
+    backgroundColor: "#FAFAFA",
   },
-  row: { flexDirection: "row" },
   saveBtn: {
-    backgroundColor: "#002970",
-    borderRadius: 12,
+    backgroundColor: PT.darkBlue,
+    borderRadius: 14,
     paddingVertical: 16,
     alignItems: "center",
-    marginTop: 8,
+    marginTop: 24,
   },
-  saveBtnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  saveBtnText: { color: PT.white, fontSize: 16, fontWeight: "700" },
 
-  // --- PROFILE MODAL IMAGE ---
-  profileModalImageContainer: { alignItems: "center", marginBottom: 16 },
-  profileModalImageWrapper: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    position: "relative",
-    marginBottom: 8,
-  },
-  profileModalImage: { width: "100%", height: "100%", borderRadius: 50 },
-  profileModalPlaceholder: {
-    width: "100%",
-    height: "100%",
-    borderRadius: 50,
-    backgroundColor: "#002970",
-    justifyContent: "center",
+  // Bank Modal Item
+  bankModalItem: {
+    flexDirection: "row",
     alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: PT.border,
+    gap: 12,
   },
-  profileModalEditBadge: {
-    position: "absolute",
-    bottom: 0,
-    right: 0,
-    backgroundColor: "#00BAF2",
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 3,
-    borderColor: "#fff",
+  smallBtn: {
+    backgroundColor: "#E8F0FE",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
   },
-  profileModalImageText: { fontSize: 13, color: "#00BAF2", fontWeight: "500" },
+  smallBtnText: { fontSize: 11, fontWeight: "600", color: PT.darkBlue },
 
-  // --- BANK LIST SECTION ---
-  bankListSection: { marginBottom: 8 },
-  addSectionTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#000",
-    marginBottom: 12,
-  },
-
-  // --- UPI LIST SECTION ---
-  upiListSection: { marginBottom: 8 },
-
-  // --- SECURITY ---
+  // Security
   securityItem: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 8,
+    paddingVertical: 12,
   },
-  securityItemLeft: { flex: 1, marginRight: 12 },
-  securityTitle: { fontSize: 15, fontWeight: "600", color: "#000" },
-  securitySubtitle: { fontSize: 13, color: "#666", marginTop: 2 },
   securityActionBtn: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    backgroundColor: "#F9F9F9",
-    borderRadius: 12,
+    flexDirection: "row",
     alignItems: "center",
+    padding: 16,
+    backgroundColor: PT.lightGray,
+    borderRadius: 12,
+    marginTop: 10,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: PT.border,
   },
-  securityActionText: { fontSize: 15, fontWeight: "500", color: "#002970" },
-
-  // --- DIVIDER ---
-  divider: { height: 1, backgroundColor: "#F0F0F0", marginVertical: 8 },
+  securityActionText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "500",
+    color: PT.darkBlue,
+  },
 });

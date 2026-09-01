@@ -1,19 +1,19 @@
-import { MaterialIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Alert,
-  Animated,
-  Dimensions,
-  Easing,
-  Image,
-  Modal,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  Vibration,
-  View,
+    Alert,
+    Animated,
+    Dimensions,
+    Easing,
+    Image,
+    Modal,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    Vibration,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -45,9 +45,9 @@ export default function UpiPinScreen() {
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
+  // NOTE: Backend logic uses 6 digits. UI currently reflects 6 circles to match this.
   const CORRECT_PIN = "668466";
 
-  // ✅ FIX: Prevent duplicate execution
   const isProcessing = useRef(false);
 
   // --- FRONTEND: HANDLE DIGIT PRESS ---
@@ -56,7 +56,7 @@ export default function UpiPinScreen() {
     if (pin.length >= 6) return;
 
     setPin((prev) => prev + digit);
-    setPinStatus("idle"); // Reset status when typing
+    setPinStatus("idle");
   };
 
   // --- FRONTEND: AUTO-VERIFY WHEN 6 DIGITS ENTERED ---
@@ -64,17 +64,14 @@ export default function UpiPinScreen() {
     if (pin.length === 6) {
       if (pin === CORRECT_PIN) {
         setPinStatus("correct");
-        // Auto-trigger biometric after 0.5s tick delay
         setTimeout(() => {
           setPinStatus("idle");
           startBiometricFlow();
         }, 600);
       } else {
-        // --- INCORRECT PIN LOGIC ---
         setPinStatus("incorrect");
-        Vibration.vibrate(200); // Haptic feedback
+        Vibration.vibrate(200);
 
-        // Shake Animation
         Animated.sequence([
           Animated.timing(shakeAnim, {
             toValue: 10,
@@ -103,11 +100,9 @@ export default function UpiPinScreen() {
           }),
         ]).start();
 
-        // Trigger your backend wrong PIN logic after 1.5s
         setTimeout(() => {
           setPinStatus("idle");
-          // Call your backend logic here (or keep existing verifyPin logic)
-          verifyPin(pin); // Your backend function
+          verifyPin(pin);
         }, 1500);
       }
     }
@@ -119,15 +114,12 @@ export default function UpiPinScreen() {
     scaleAnim.setValue(0);
     pulseAnim.setValue(1);
 
-    // Modal Pop-in Animation
     Animated.spring(scaleAnim, {
       toValue: 1,
       useNativeDriver: true,
       tension: 50,
       friction: 7,
     }).start();
-
-    // Pulse Animation
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -145,23 +137,19 @@ export default function UpiPinScreen() {
       ]),
     ).start();
 
-    // 5 seconds delay -> Trigger Backend
     setTimeout(() => {
       pulseAnim.stopAnimation();
       setShowBiometric(false);
-      verifyPin(pin); // Trigger actual backend logic
+      verifyPin(pin);
     }, 2500);
   };
 
   // --- YOUR EXACT BACKEND ALGORITHM (STRICTLY UNTOUCHED) ---
   const verifyPin = async (enteredPin: string) => {
-    // ✅ FIX: Prevent duplicate execution
     if (isProcessing.current) return;
     isProcessing.current = true;
 
     if (enteredPin !== CORRECT_PIN) {
-      // This will run if the user manually triggers verify, but auto-flow handles it above
-      // We wrap this to prevent duplicate handling
       if (pinStatus === "incorrect") {
         isProcessing.current = false;
         return;
@@ -207,7 +195,7 @@ export default function UpiPinScreen() {
         upiId,
         amount: payAmount,
         status: "SUCCESS" as const,
-        payer: "Priyanshu",
+        payer: "GOGOBHAIYA",
         bank: "Union Bank of India",
         remainingBalance,
         date: new Date().toLocaleString(),
@@ -225,7 +213,7 @@ export default function UpiPinScreen() {
             amount: String(payAmount),
             remainingBalance: String(remainingBalance),
             bank: "Union Bank of India",
-            payer: "Priyanshu",
+            payer: "GOGOBHAIYA",
             status: "SUCCESS",
             date: transaction.date,
           },
@@ -246,11 +234,23 @@ export default function UpiPinScreen() {
     setPinStatus("idle");
   };
 
-  // --- KEY COMPONENT ---
+  // --- EXACT CLONE KEY COMPONENT ---
   const Key = React.memo(
-    ({ value, isPay = false }: { value: string; isPay?: boolean }) => (
+    ({
+      value,
+      isPay = false,
+      isBackspace = false,
+    }: {
+      value: string;
+      isPay?: boolean;
+      isBackspace?: boolean;
+    }) => (
       <TouchableOpacity
-        style={styles.key}
+        style={[
+          styles.numKey,
+          isPay && styles.payKey,
+          isBackspace && styles.backspaceKey,
+        ]}
         onPress={() => {
           if (isPay) {
             if (pin.length === 6 && pin === CORRECT_PIN) {
@@ -294,15 +294,17 @@ export default function UpiPinScreen() {
                 }),
               ]).start();
             }
+          } else if (isBackspace) {
+            backspace();
           } else {
             handlePress(value);
           }
         }}
       >
         {isPay ? (
-          <View style={styles.payKeyCircle}>
-            <MaterialIcons name="check" size={34} color="#FFFFFF" />
-          </View>
+          <Text style={styles.payText}>Pay</Text>
+        ) : isBackspace ? (
+          <Ionicons name="backspace-outline" size={24} color="#111" />
         ) : (
           <Text style={styles.keyText}>{value}</Text>
         )}
@@ -312,86 +314,113 @@ export default function UpiPinScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F4F4F4" />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-      {/* --- 1. HEADER --- */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.bankName}>Union Bank of India</Text>
-          <Text style={styles.accountNumber}>XXX2354</Text>
+      {/* --- TOP HEADER --- */}
+      <View style={styles.topSection}>
+        <View style={styles.header}>
+          <Image
+            source={{
+              uri: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6wu22PJ5fKXzqnGfYu3-Mmxw20Nao5j5tYk1FxlL0ug&s",
+            }}
+            style={styles.upiLogo}
+          />
+          <TouchableOpacity onPress={() => router.back()}>
+            <MaterialIcons name="close" size={24} color="#333" />
+          </TouchableOpacity>
         </View>
-        <Image
-          source={{
-            uri: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6wu22PJ5fKXzqnGfYu3-Mmxw20Nao5j5tYk1FxlL0ug&s",
-          }}
-          style={styles.upiLogo}
-        />
-      </View>
 
-      {/* --- 2. SUB-HEADER / DROPDOWN --- */}
-      <View style={styles.subHeader}>
-        <Text style={styles.subHeaderText}>Check Balance</Text>
-        <MaterialIcons name="keyboard-arrow-down" size={18} color="#666" />
-      </View>
+        <Text style={styles.bankAccountText}>
+          Union Bank Of India · • • • 7532
+        </Text>
 
-      <View style={styles.contentContainer}>
-        {/* --- 3. PIN INPUT AREA --- */}
-        <View style={styles.pinSection}>
-          <Text style={styles.enterPinLabel}>ENTER 6-DIGIT UPI PIN</Text>
+        {/* --- LIGHT YELLOW PAYMENT BOX --- */}
+        <View style={styles.paymentDetailsCard}>
+          <View>
+            <Text style={styles.payAmountText}>Pay ₹{amount || "1.00"}</Text>
+            <Text style={styles.merchantText}>
+              To {merchantName?.toUpperCase() || "SURESH SHARMA"}
+            </Text>
+          </View>
 
-          {/* Shake Wrapper for Input Lines */}
-          <Animated.View
-            style={[styles.pinRow, { transform: [{ translateX: shakeAnim }] }]}
-          >
-            {[0, 1, 2, 3, 4, 5].map((i) => {
-              const isFilled = pin.length > i;
-              return (
-                <View key={i} style={styles.pinLineContainer}>
-                  <Text style={styles.pinDot}>{isFilled ? "●" : " "}</Text>
-                  <View style={styles.pinLine} />
-                </View>
-              );
-            })}
-          </Animated.View>
-
-          {/* Tick Sign spacing if correct */}
-          <View style={styles.statusWrapper}>
-            {pinStatus === "correct" && (
-              <MaterialIcons name="check" size={30} color="#14AE5C" />
-            )}
+          {/* RUPEE ICON -> ARROW -> PROFILE ICON */}
+          <View style={styles.rightIconsContainer}>
+            <Text style={styles.rupeeIconText}>₹</Text>
+            <MaterialIcons name="arrow-forward" size={14} color="#111" />
+            <View style={styles.profileIconWrapper}>
+              <MaterialIcons name="person" size={15} color="#FFF" />
+            </View>
           </View>
         </View>
+      </View>
 
-        {/* --- 5. NUMPAD (WITH FIXED SPACING) --- */}
+      {/* --- MIDDLE SECTION (PIN CIRCLES) --- */}
+      <View style={styles.middleSection}>
+        <Text style={styles.enterPinText}>Enter your PIN</Text>
+
+        {/* 6 Circles with exact spacing */}
+        <Animated.View
+          style={[styles.pinRow, { transform: [{ translateX: shakeAnim }] }]}
+        >
+          {[0, 1, 2, 3, 4, 5].map((i) => {
+            const isFilled = pin.length > i;
+            return (
+              <View
+                key={i}
+                style={[
+                  styles.pinCircle,
+                  isFilled && styles.pinCircleFilled,
+                  pinStatus === "incorrect" && styles.pinCircleError,
+                ]}
+              />
+            );
+          })}
+        </Animated.View>
+
+        {/* Success Checkmark */}
+        {pinStatus === "correct" && (
+          <View style={styles.successCheckContainer}>
+            <MaterialIcons name="check" size={20} color="#1A4AD6" />
+          </View>
+        )}
+      </View>
+
+      {/* --- BOTTOM SECTION (WARNING OUTSIDE & EXACT NUMPAD) --- */}
+      <View style={styles.bottomSection}>
+        {/* WARNING TEXT RESTORED OUTSIDE NUMPAD BOX */}
+        <View style={styles.warningContainer}>
+          <MaterialIcons name="info-outline" size={15} color="#D4B643" />
+          <Text style={styles.warningText}>
+            Never enter your UPI PIN to receive money
+          </Text>
+        </View>
+
+        {/* --- NUMPAD CONTAINER --- */}
         <View style={styles.keypadBackground}>
-          <View style={styles.keypadContainer}>
-            <View style={styles.keyRow}>
-              <Key value="1" />
-              <Key value="2" />
-              <Key value="3" />
-            </View>
-            <View style={styles.keyRow}>
-              <Key value="4" />
-              <Key value="5" />
-              <Key value="6" />
-            </View>
-            <View style={styles.keyRow}>
-              <Key value="7" />
-              <Key value="8" />
-              <Key value="9" />
-            </View>
-            <View style={styles.keyRow}>
-              <TouchableOpacity style={styles.key} onPress={backspace}>
-                <MaterialIcons name="backspace" size={28} color="#15214D" />
-              </TouchableOpacity>
-              <Key value="0" />
-              <Key value="Pay" isPay={true} />
-            </View>
+          <View style={styles.keyRow}>
+            <Key value="1" />
+            <Key value="2" />
+            <Key value="3" />
+          </View>
+          <View style={styles.keyRow}>
+            <Key value="4" />
+            <Key value="5" />
+            <Key value="6" />
+          </View>
+          <View style={styles.keyRow}>
+            <Key value="7" />
+            <Key value="8" />
+            <Key value="9" />
+          </View>
+          <View style={styles.keyRow}>
+            <Key value="Backspace" isBackspace={true} />
+            <Key value="0" />
+            <Key value="Pay" isPay={true} />
           </View>
         </View>
       </View>
 
-      {/* --- BIOMETRIC MODAL (UNCHANGED) --- */}
+      {/* --- BIOMETRIC MODAL --- */}
       <Modal
         visible={showBiometric}
         transparent={true}
@@ -423,136 +452,177 @@ export default function UpiPinScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F4F4",
+    backgroundColor: "#FFFFFF",
   },
 
-  contentContainer: {
-    flex: 1,
-    justifyContent: "space-between",
+  // --- TOP HEADER ---
+  topSection: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
   },
-
-  // HEADER
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-    backgroundColor: "#F9F9F9",
-  },
-  bankName: {
-    fontSize: 16,
-    fontWeight: "400",
-    color: "#333",
-  },
-  accountNumber: {
-    fontSize: 16,
-    fontWeight: "400",
-    color: "#333",
-    marginTop: 4,
   },
   upiLogo: {
-    width: 65,
-    height: 28,
+    width: 60,
+    height: 22,
     resizeMode: "contain",
   },
+  bankAccountText: {
+    fontSize: 13.5,
+    color: "#222222",
+    marginTop: 22,
+    fontWeight: "600",
+  },
 
-  // SUB-HEADER
-  subHeader: {
+  // --- LIGHT YELLOW BOX ---
+  paymentDetailsCard: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: "#E4E4E4",
+    marginTop: 14,
+    backgroundColor: "#FFF8E7",
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    borderRadius: 14,
   },
-  subHeaderText: {
-    fontSize: 16,
-    color: "#555",
-    fontWeight: "400",
+  payAmountText: {
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#111111",
+  },
+  merchantText: {
+    fontSize: 13,
+    color: "#555555",
+    marginTop: 4,
+    textTransform: "uppercase",
+    fontWeight: "600",
   },
 
-  // PIN INPUT SECTION
-  pinSection: {
-    flex: 1,
+  // --- RUPEE -> ARROW -> PROFILE ICON PILL ---
+  rightIconsContainer: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingTop: 35,
-    paddingHorizontal: 20,
+    backgroundColor: "#E2E8F0",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 8,
   },
-  enterPinLabel: {
-    fontSize: 14,
-    fontWeight: "400",
-    color: "#444",
-    marginBottom: 40,
-    letterSpacing: 0.5,
+  rupeeIconText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#111111",
+  },
+  profileIconWrapper: {
+    backgroundColor: "#1A4AD6",
+    width: 22,
+    height: 22,
+    borderRadius: 5,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  // --- MIDDLE (PIN CIRCLES) ---
+  middleSection: {
+    paddingTop: 36,
+    paddingBottom: 20,
+    alignItems: "center",
+    justifyContent: "flex-start",
+    flex: 1,
+  },
+  enterPinText: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#111111",
+    marginBottom: 24,
   },
   pinRow: {
     flexDirection: "row",
     justifyContent: "center",
     gap: 16,
-    marginBottom: 20,
   },
-  pinLineContainer: {
-    alignItems: "center",
-    width: 35,
-  },
-  pinDot: {
-    fontSize: 24,
-    color: "#111",
-    marginBottom: 6,
-    height: 28,
-  },
-  pinLine: {
-    width: "100%",
-    height: 1.5,
-    backgroundColor: "#555",
-  },
-  statusWrapper: {
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-
-  // KEYPAD SECTION (FIXED SPACING HERE)
-  keypadBackground: {
-    backgroundColor: "#E5E7E9",
-    paddingTop: 10,
-    paddingBottom: 25,
-  },
-  keypadContainer: {
-    paddingHorizontal: 10,
-  },
-  keyRow: {
-    flexDirection: "row",
-    justifyContent: "space-between", // 🔥 Yeh numbers ke beech space dega
-    alignItems: "center",
-    marginBottom: 2,
-    paddingHorizontal: 10, // 🔥 Left/Right edges se thoda door
-  },
-  key: {
-    width: (width - 100) / 3, // 🔥 Width ko chhota kiya taaki space bane
-    height: 75,
-    justifyContent: "center",
-    alignItems: "center",
+  pinCircle: {
+    width: 16,
+    height: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#444444",
     backgroundColor: "transparent",
   },
-  keyText: {
-    fontSize: 32,
-    fontWeight: "300",
-    color: "#15214D",
+  pinCircleFilled: {
+    backgroundColor: "#111111",
+    borderColor: "#111111",
   },
-  payKeyCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: "#15214D",
+  pinCircleError: {
+    borderColor: "#E53935",
+    backgroundColor: "#E53935",
+  },
+  successCheckContainer: {
+    marginTop: 14,
+  },
+
+  // --- BOTTOM (WARNING & NUMPAD) ---
+  bottomSection: {
+    width: "100%",
+    justifyContent: "flex-end",
+  },
+  warningContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  warningText: {
+    fontSize: 15,
+    color: "#555555",
+    marginLeft: 6,
+    fontWeight: "600",
+  },
+  keypadBackground: {
+    backgroundColor: "#F1F3F5",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+  },
+
+  // --- NUMPAD ROUNDED KEYS ---
+  keyRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  numKey: {
+    flex: 1,
+    height: 58,
+    backgroundColor: "#FFFFFF",
+    marginHorizontal: 5,
+    borderRadius: 24,
     justifyContent: "center",
     alignItems: "center",
   },
+  keyText: {
+    fontSize: 26,
+    fontWeight: "700",
+    color: "#111111",
+  },
+  backspaceKey: {
+    backgroundColor: "#FFFFFF",
+  },
+  payKey: {
+    backgroundColor: "#2E4FBA", // Solid Blue Pay Button
+  },
+  payText: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
 
-  // BIOMETRIC MODAL
+  // --- BIOMETRIC MODAL ---
   biometricOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",

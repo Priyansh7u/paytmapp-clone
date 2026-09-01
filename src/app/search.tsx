@@ -79,6 +79,50 @@ export default function PayAnyoneScreen() {
     });
   };
 
+  // --- Detect if input is a phone number ---
+  const isPhoneNumber = useMemo(() => {
+    const trimmed = searchQuery.trim();
+    // Match Indian phone numbers (10 digits, optionally with +91 or 0 prefix)
+    const phoneRegex = /^(\+91[\s-]?)?[6-9]\d{9}$/;
+    return phoneRegex.test(trimmed.replace(/[\s-]/g, ""));
+  }, [searchQuery]);
+
+  // --- Detect if input is a UPI ID ---
+  const isUpiId = useMemo(() => {
+    const trimmed = searchQuery.trim();
+    // Match UPI IDs (username@bank or username@upi)
+    const upiRegex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9]+$/;
+    return upiRegex.test(trimmed);
+  }, [searchQuery]);
+
+  // --- Handle direct payment for phone number or UPI ID ---
+  const handleDirectPayment = useCallback(() => {
+    const trimmed = searchQuery.trim();
+
+    if (isPhoneNumber) {
+      // Navigate to payment with phone number
+      router.push({
+        pathname: "/payment",
+        params: {
+          merchantName: trimmed,
+          upiId: "", // Phone number doesn't have UPI ID
+          amount: "",
+          phoneNumber: trimmed,
+        },
+      });
+    } else if (isUpiId) {
+      // Navigate to payment with UPI ID
+      router.push({
+        pathname: "/payment",
+        params: {
+          merchantName: trimmed.split("@")[0], // Use username part as name
+          upiId: trimmed,
+          amount: "",
+        },
+      });
+    }
+  }, [searchQuery, isPhoneNumber, isUpiId]);
+
   // --- Search and Sorting Logic (With Safe Fallbacks) ---
   const filteredContacts = useMemo(() => {
     const lowerQuery = searchQuery.toLowerCase().trim();
@@ -241,6 +285,33 @@ export default function PayAnyoneScreen() {
           onChangeText={setSearchQuery}
         />
       </View>
+
+      {/* --- Direct Payment Option for Phone/UPI --- */}
+      {(isPhoneNumber || isUpiId) && (
+        <View style={styles.directPaymentContainer}>
+          <TouchableOpacity
+            style={styles.directPaymentButton}
+            onPress={handleDirectPayment}
+          >
+            <View style={styles.directPaymentIcon}>
+              <MaterialIcons
+                name={isPhoneNumber ? "phone" : "account-balance"}
+                size={24}
+                color="#5C82C1"
+              />
+            </View>
+            <View style={styles.directPaymentContent}>
+              <Text style={styles.directPaymentTitle}>
+                {isPhoneNumber ? "Pay to Phone Number" : "Pay to UPI ID"}
+              </Text>
+              <Text style={styles.directPaymentSubtitle}>
+                {searchQuery.trim()}
+              </Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={24} color="#5C82C1" />
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* --- Contact List --- */}
       <FlatList
@@ -405,6 +476,44 @@ const styles = StyleSheet.create({
     marginLeft: 10,
     fontSize: 15,
     color: "#000",
+  },
+  // --- Direct Payment Styles ---
+  directPaymentContainer: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+  },
+  directPaymentButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFF",
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#5C82C1",
+    borderStyle: "dashed",
+  },
+  directPaymentIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#E8F0FE",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+  },
+  directPaymentContent: {
+    flex: 1,
+  },
+  directPaymentTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#1A1A1A",
+    marginBottom: 4,
+  },
+  directPaymentSubtitle: {
+    fontSize: 14,
+    color: "#5C82C1",
+    fontWeight: "500",
   },
   headerScrollContent: {
     backgroundColor: "#F5F7F9",

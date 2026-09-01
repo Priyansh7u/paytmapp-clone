@@ -128,7 +128,7 @@ export default function ProfileScreen() {
             <Image source={{ uri: profilePicUrl }} style={styles.profilePic} />
             <View style={styles.profileInfo}>
               <View style={styles.nameRow}>
-                <Text style={styles.profileName}>Priyanshu</Text>
+                <Text style={styles.profileName}>GOGOBHAIYA</Text>
                 <MaterialIcons
                   name="verified"
                   size={16}
@@ -137,7 +137,7 @@ export default function ProfileScreen() {
                 />
               </View>
               <View style={styles.upiRow}>
-                <Text style={styles.upiId}>UPI ID: 9870379631@fam</Text>
+                <Text style={styles.upiId}>UPI ID: GOGOBHAIYA</Text>
                 <MaterialIcons
                   name="content-copy"
                   size={14}

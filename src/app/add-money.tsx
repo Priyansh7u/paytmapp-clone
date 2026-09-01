@@ -107,7 +107,7 @@ export default function AddMoneyScreen() {
       await saveTransaction({
         txnId,
         merchantName: "Add Money",
-        upiId: "priyanshu@paytm",
+        upiId: "GOGOBHAIYA@paytm",
         amount: finalAmount,
         status: "SUCCESS",
         payer: "Self",
@@ -139,7 +139,7 @@ export default function AddMoneyScreen() {
         params: {
           txnId,
           merchantName: "Add Money",
-          upiId: "Priyanshu@paytm",
+          upiId: "GOGOBHAIYA@paytm",
           amount: String(finalAmount),
           bank: "Union Bank Of India",
           payer: "Self",

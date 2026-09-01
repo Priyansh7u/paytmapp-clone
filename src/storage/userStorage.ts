@@ -26,9 +26,9 @@ export interface User {
 
 const DEFAULT_USER: User = {
   id: "user_1",
-  name: "Priyanshu",
+  name: "GOGOBHAIYA",
   mobile: "+919876543210",
-  upiId: "priyanshu@paytm",
+  upiId: "GOGOBHAIYA@paytm",
   profilePhotoUri: null,
   upiPin: "668466",
   defaultBank: {
@@ -36,7 +36,7 @@ const DEFAULT_USER: User = {
     bankName: "Union Bank of India",
     accountNumber: "XXXXXX2354",
     ifscCode: "SBIN0001234",
-    upiId: "priyanshu@paytm",
+    upiId: "GOGOBHAIYA@paytm",
     isPrimary: true,
   },
   linkedBanks: [],

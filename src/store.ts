@@ -17,8 +17,8 @@ export interface User {
 }
 
 export const currentUser: User = {
-  name: "Priyanshu",
-  upiId: "Priyanshu@paytm",
+  name: "GOGOBHAIYA",
+  upiId: "GOGOBHAIYA@paytm",
   bank: "State Bank of India",
   accountNumber: "XXXXXX2354",
   balance: 50000,

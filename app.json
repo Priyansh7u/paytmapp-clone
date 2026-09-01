@@ -7,11 +7,9 @@
     "icon": "./assets/icon.png",
     "scheme": "ppc",
     "userInterfaceStyle": "automatic",
-
     "ios": {
       "icon": "./assets/icon.png"
     },
-
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -20,12 +18,10 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.jebra7.ppc"
     },
-
     "web": {
       "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
-
     "plugins": [
       "expo-router",
       [
@@ -39,14 +35,13 @@
       "expo-sharing",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-video"
     ],
-
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
-
     "extra": {
       "router": {},
       "eas": {

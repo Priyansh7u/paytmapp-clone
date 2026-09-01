@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
+    Image,
     Platform,
     ScrollView,
     Share,
@@ -14,44 +15,8 @@ import {
     View,
 } from "react-native";
 import ViewShot from "react-native-view-shot";
+import { getMerchantInfo } from "../services/merchantService";
 import { getTransactionById, Transaction } from "../storage/transactionStorage";
-
-// ✅ Helper to generate a beautiful, dynamic color from a string
-const getColorFromString = (str: string) => {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = str.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const colors = [
-    "#FF6B6B",
-    "#4ECDC4",
-    "#45B7D1",
-    "#96CEB4",
-    "#FFEAA7",
-    "#DDA0DD",
-    "#98D8C8",
-    "#F7DC6F",
-    "#BB8FCE",
-    "#85C1E9",
-    "#F8C471",
-    "#82E0AA",
-    "#F1948A",
-    "#85C1E9",
-    "#D7BDE2",
-  ];
-  return colors[Math.abs(hash) % colors.length];
-};
-
-// ✅ Helper to get initials (e.g., "Priyanshu" -> "PR")
-const getInitials = (name: string) => {
-  if (!name) return "?";
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .substring(0, 2)
-    .toUpperCase();
-};
 
 export default function ReceiptScreen() {
   const router = useRouter();
@@ -89,6 +54,14 @@ export default function ReceiptScreen() {
 
     fetchTransaction();
   }, [txnId]);
+
+  // ✅ Generate random reference number
+  const generateRefNo = () => {
+    const randomNum = Math.floor(100000000000 + Math.random() * 900000000000);
+    return randomNum.toString();
+  };
+
+  const refNo = useRef(generateRefNo()).current;
 
   async function copyTxn() {
     if (!txnId) return;
@@ -162,133 +135,171 @@ export default function ReceiptScreen() {
     );
   }
 
-  // ✅ Generate dynamic avatars
-  const merchantColor = getColorFromString(
-    transaction.merchantName || "Merchant",
+  // ✅ Fetch Merchant Logo dynamically
+  const merchantInfo = getMerchantInfo(
+    transaction.upiId || "",
+    transaction.merchantName || "",
   );
-  const payerColor = getColorFromString(transaction.payer || "User");
-  const merchantInitials = getInitials(transaction.merchantName || "Merchant");
-  const payerInitials = getInitials(transaction.payer || "User");
 
   return (
     <View style={{ flex: 1, backgroundColor: "#F3F4F6" }}>
       <ScrollView
         style={styles.container}
-        contentContainerStyle={{ paddingBottom: 50, paddingTop: 30 }}
+        contentContainerStyle={{ paddingBottom: 50, paddingTop: 20 }}
       >
         <ViewShot
           ref={viewShotRef}
           options={{ format: "png", quality: 1.0 }}
-          style={{ backgroundColor: "#FFFFFF" }}
+          style={styles.viewShotWrapper}
         >
-          {/* 1. PAYTM HEADER LOGO */}
-          <View style={styles.headerLogoContainer}>
-            <View style={styles.logoRow}>
-              <Text style={styles.payText}>pay</Text>
-              <Text style={styles.tmText}>tm</Text>
-            </View>
-            <Text style={styles.receiptHeaderText}>PAYMENT RECEIPT</Text>
-          </View>
+          {/* Split Backgrounds */}
+          <View style={styles.bgTopBlue} />
+          <View style={styles.bgBottomDarkBlue} />
 
-          {/* 2. TOP BLUE SUCCESS CARD */}
-          <View style={styles.topBlueCard}>
-            <Text style={styles.paymentSuccessText}>Payment Successful</Text>
-
-            <View style={styles.amountWrapper}>
-              <Text style={styles.currencySymbol}>₹</Text>
-              <Text style={styles.amountText}>{transaction.amount}</Text>
-
-              <View style={styles.badgeContainer}>
-                <View style={styles.badgeSquare1} />
-                <View style={styles.badgeSquare2} />
-                <Text style={styles.badgeTick}>✓</Text>
+          {/* Wrapper to ensure shadow doesn't leak onto colored edges */}
+          <View style={styles.cardWrapper}>
+            {/* White Receipt Card - Now WITH NO BORDER RADIUS */}
+            <View style={styles.whiteCard}>
+              {/* Top Scalloped Cutouts */}
+              <View style={[styles.scallopRow, { top: -7 }]}>
+                {[...Array(56)].map((_, i) => (
+                  <View
+                    key={`top-${i}`}
+                    style={[
+                      styles.scallopTop,
+                      i === 0 && styles.scallopFirst,
+                      i === 55 && styles.scallopLast,
+                    ]}
+                  />
+                ))}
               </View>
-            </View>
 
-            <Text style={styles.amountInWords}>
-              Rupees {transaction.amount} Only
-            </Text>
-            <Text style={styles.payToText}>
-              "Pay To {transaction.merchantName?.toUpperCase()}"
-            </Text>
-          </View>
+              {/* Inner Content Container - This handles the rounded corners for text */}
+              <View style={styles.cardContent}>
+                {/* 1. PAYTM LOGO */}
+                <View style={styles.logoRow}>
+                  <Text style={styles.payText}>pay</Text>
+                  <Text style={styles.tmText}>tm</Text>
+                </View>
 
-          <View style={styles.darkBlueBorder} />
-          <View style={styles.lightBlueBorder} />
+                {/* 2. STATUS & AMOUNT */}
+                <Text style={styles.paymentSuccessText}>
+                  Payment Successful
+                </Text>
+                <View style={styles.amountWrapper}>
+                  <Text style={styles.currencySymbol}>₹</Text>
+                  <Text style={styles.amountText}>{transaction.amount}</Text>
 
-          {/* 3. WHITE RECEIPT CARD */}
-          <View style={styles.whiteCard}>
-            {/* To Section - with Dynamic Avatar */}
-            <View style={styles.detailRow}>
-              <View style={styles.detailTextCol}>
-                <Text style={styles.labelNormal}>
-                  To:{" "}
-                  <Text style={styles.labelBold}>
-                    {transaction.merchantName}
+                  {/* 12-Point Star Green Badge */}
+                  <View style={styles.badgeContainer}>
+                    <View
+                      style={[
+                        styles.badgeSquare,
+                        { transform: [{ rotate: "0deg" }] },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.badgeSquare,
+                        { transform: [{ rotate: "30deg" }] },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.badgeSquare,
+                        { transform: [{ rotate: "60deg" }] },
+                      ]}
+                    />
+                    <Text style={styles.badgeTick}>✓</Text>
+                  </View>
+                </View>
+
+                <View style={styles.spacingLarge} />
+
+                {/* 3. TO SECTION */}
+                <Text style={styles.detailTitle}>
+                  To: {transaction.merchantName}
+                </Text>
+                <View style={styles.subDetailRow}>
+                  <Text style={styles.detailSub}>
+                    {transaction.upiId || "ICICI Bank - 5468"}
                   </Text>
+                  {merchantInfo?.logo && (
+                    <Image
+                      source={{ uri: merchantInfo.logo }}
+                      style={styles.bankLogo}
+                      resizeMode="contain"
+                    />
+                  )}
+                </View>
+
+                {/* 4. DIVIDER WITH SPEED TEXT */}
+                <View style={styles.dividerRow}>
+                  <View style={styles.dashedLine} />
+                  <Text style={styles.speedText}>🚀 Paid in 2.82 Seconds</Text>
+                  <View style={styles.dashedLine} />
+                </View>
+
+                {/* 5. FROM SECTION */}
+                <Text style={styles.detailTitle}>
+                  From: {transaction.payer}
                 </Text>
-                <Text style={styles.subText}>{transaction.upiId}</Text>
-              </View>
-              {/* ✅ FIXED: Dynamic, Colorful Avatar (NOT a QR code) */}
-              <View
-                style={[
-                  styles.avatarCircle,
-                  { backgroundColor: merchantColor },
-                ]}
-              >
-                <Text style={styles.avatarText}>{merchantInitials}</Text>
-              </View>
-            </View>
+                <View style={styles.subDetailRow}>
+                  <Text style={styles.detailSub}>
+                    {transaction.bank || "Yes Bank - 1096"}
+                  </Text>
+                  <Image
+                    source={{
+                      uri: "https://companieslogo.com/img/orig/UNIONBANK.NS-5bba728d.png?t=1720244494",
+                    }}
+                    style={styles.bankLogo}
+                    resizeMode="contain"
+                  />
+                </View>
 
-            <View style={styles.dashedDivider} />
+                <View style={styles.spacingSmall} />
 
-            {/* From Section - with Dynamic Avatar */}
-            <View style={styles.detailRow}>
-              <View style={styles.detailTextCol}>
-                <Text style={styles.labelNormal}>
-                  From:{" "}
-                  <Text style={styles.labelBold}>{transaction.payer}</Text>
+                {/* 6. META INFO */}
+                <Text style={styles.metaText}>
+                  {transaction.date} | Ref. No: {refNo}
                 </Text>
-                <Text style={styles.subText}>{transaction.bank}</Text>
+
+                {/* 7. FOOTER LOGOS */}
+                <View style={styles.footerLogosRow}>
+                  <Text style={styles.footerPaytm}>pay</Text>
+                  <Text style={styles.footerPaytmLetters}>tm</Text>
+                  <Text style={styles.footerPipe}>|</Text>
+
+                  <View style={styles.poweredByContainer}>
+                    <Text style={styles.poweredText}>Powered</Text>
+                    <Text style={styles.poweredText}>by</Text>
+                  </View>
+                  <Text style={styles.upiText}>UPI</Text>
+
+                  <Text style={styles.footerPipe}>|</Text>
+                  <Text style={styles.yesBankCheck}>✓</Text>
+                  <Text style={styles.yesBankText}>UNION BANK</Text>
+                </View>
               </View>
-              {/* ✅ FIXED: Dynamic, Colorful Avatar (NOT a QR code) */}
-              <View
-                style={[styles.avatarCircle, { backgroundColor: payerColor }]}
-              >
-                <Text style={styles.avatarText}>{payerInitials}</Text>
+
+              {/* Bottom Scalloped Cutouts */}
+              <View style={[styles.scallopRow, { bottom: -7 }]}>
+                {[...Array(56)].map((_, i) => (
+                  <View
+                    key={`bottom-${i}`}
+                    style={[
+                      styles.scallopBottom,
+                      i === 0 && styles.scallopFirst,
+                      i === 55 && styles.scallopLast,
+                    ]}
+                  />
+                ))}
               </View>
             </View>
-
-            <View style={styles.metaInfoContainer}>
-              <Text style={styles.metaText}>
-                UPI Ref ID: {transaction.txnId}
-              </Text>
-              <Text style={styles.metaText}>{transaction.date}</Text>
-            </View>
           </View>
-
-          {/* 4. ZIG ZAG RECEIPT BOTTOM */}
-          <View style={styles.zigzagWrapper}>
-            {[...Array(40)].map((_, i) => (
-              <View key={i} style={styles.zigzagTriangle} />
-            ))}
-          </View>
-
-          {/* 5. 100% SECURE PAYMENTS FOOTER */}
-          <View style={styles.secureFooter}>
-            <View style={styles.shieldIcon}>
-              <Text style={styles.shieldTick}>✓</Text>
-            </View>
-            <Text style={styles.secureText}>100% SECURE PAYMENTS</Text>
-          </View>
-
-          {/* ✅ AESTHETIC SUBTITLE ON THE SHARED IMAGE */}
-          <Text style={styles.sharedSubtitle}>
-            DO NOT SHARE UPI PIN FOR THIS TRANSACTION
-          </Text>
         </ViewShot>
 
-        {/* 6. ACTION BUTTONS */}
+        {/* 8. ACTION BUTTONS */}
         <View style={styles.actionButtonsContainer}>
           <TouchableOpacity style={styles.actionBtn} onPress={copyTxn}>
             <Text style={styles.actionBtnText}>Copy ID</Text>
@@ -324,65 +335,128 @@ const styles = StyleSheet.create({
     backgroundColor: "#F3F4F6",
   },
 
-  headerLogoContainer: {
+  viewShotWrapper: {
+    position: "relative",
+    paddingVertical: 35,
+    width: "100%",
+  },
+
+  bgTopBlue: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: "42%",
+    backgroundColor: "#00BAF2",
+  },
+  bgBottomDarkBlue: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: "58%",
+    backgroundColor: "#0B2558",
+  },
+
+  // Wrapper to contain the card and shadow safely
+  cardWrapper: {
+    marginHorizontal: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    borderRadius: 8,
+    backgroundColor: "transparent",
+  },
+
+  whiteCard: {
+    backgroundColor: "#FFFFFF",
+    // REMOVED BORDER RADIUS HERE TO ELIMINATE WHITE GAPS
+    position: "relative",
+    overflow: "visible",
+  },
+  cardContent: {
+    paddingTop: 40,
+    paddingBottom: 25,
+    paddingHorizontal: 20,
+    // APPLIED ROUNDED CORNERS HERE INSTEAD
+    borderRadius: 8,
+    overflow: "hidden",
+    backgroundColor: "#FFFFFF",
+  },
+
+  // SCALLOPED EDGES - EXTENDED FURTHER
+  scallopRow: {
+    flexDirection: "row",
+    position: "absolute",
+    left: -16,
+    right: -16,
+    zIndex: 10,
+  },
+  scallopTop: {
+    width: 9.5,
+    height: 12,
+    backgroundColor: "#00BAF2",
+    borderBottomLeftRadius: 7,
+    borderBottomRightRadius: 7,
+  },
+  scallopBottom: {
+    width: 9.5,
+    height: 12,
+    backgroundColor: "#0B2558",
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
+  },
+  scallopFirst: {
+    marginLeft: 2.5,
+  },
+  scallopLast: {
+    marginRight: 2.5,
+  },
+
+  logoRow: {
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
     marginBottom: 20,
   },
-  logoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
   payText: {
-    fontSize: 34,
-    fontWeight: "900",
-    color: "#002D62",
-    letterSpacing: -1,
+    fontSize: 26,
+    fontWeight: "800",
+    color: "#0B2558",
+    letterSpacing: -0.5,
   },
   tmText: {
-    fontSize: 34,
-    fontWeight: "900",
+    fontSize: 26,
+    fontWeight: "800",
     color: "#00BAF2",
-    letterSpacing: -1,
-  },
-  receiptHeaderText: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: "#333",
-    letterSpacing: 0.5,
-    marginTop: -4,
+    letterSpacing: -0.5,
   },
 
-  topBlueCard: {
-    backgroundColor: "#DFF3FD",
-    marginHorizontal: 16,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    paddingTop: 30,
-    paddingBottom: 24,
-    alignItems: "center",
-  },
   paymentSuccessText: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#000",
-    marginBottom: 16,
+    fontSize: 16,
+    fontWeight: "500",
+    color: "#333333",
+    textAlign: "center",
+    marginBottom: 15,
   },
   amountWrapper: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 16,
   },
   currencySymbol: {
-    fontSize: 40,
+    fontSize: 42,
     fontWeight: "700",
-    color: "#000",
-    marginRight: 4,
+    color: "#111",
+    marginRight: 2,
+    paddingTop: 6,
   },
   amountText: {
-    fontSize: 46,
+    fontSize: 42,
     fontWeight: "700",
-    color: "#000",
+    color: "#111",
   },
 
   badgeContainer: {
@@ -392,188 +466,146 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginLeft: 10,
   },
-  badgeSquare1: {
+  badgeSquare: {
     position: "absolute",
     width: 24,
     height: 24,
-    backgroundColor: "#21C17A",
+    backgroundColor: "#2DC683",
     borderRadius: 6,
-  },
-  badgeSquare2: {
-    position: "absolute",
-    width: 24,
-    height: 24,
-    backgroundColor: "#21C17A",
-    borderRadius: 6,
-    transform: [{ rotate: "45deg" }],
   },
   badgeTick: {
     color: "white",
-    fontSize: 16,
-    fontWeight: "900",
-    zIndex: 1,
-    marginTop: 2,
-  },
-
-  amountInWords: {
     fontSize: 14,
-    color: "#666",
-    marginBottom: 16,
-  },
-  payToText: {
-    fontSize: 15,
-    color: "#555",
+    fontWeight: "800",
+    zIndex: 1,
+    paddingTop: 2,
   },
 
-  darkBlueBorder: {
-    height: 5,
-    backgroundColor: "#002D62",
-    marginHorizontal: 16,
+  spacingLarge: {
+    height: 25,
   },
-  lightBlueBorder: {
-    height: 3,
-    backgroundColor: "#5CB8E4",
-    marginHorizontal: 16,
+  spacingSmall: {
+    height: 10,
   },
 
-  whiteCard: {
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 16,
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  detailRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-  },
-  detailTextCol: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  labelNormal: {
+  detailTitle: {
     fontSize: 16,
+    fontWeight: "700",
     color: "#111",
-    marginBottom: 6,
-    lineHeight: 22,
+    textAlign: "center",
+    letterSpacing: 0.3,
   },
-  labelBold: {
-    fontWeight: "600",
-  },
-  subText: {
-    fontSize: 13,
-    color: "#555",
-  },
-
-  // ✅ FIXED: Dynamic Avatar Styles
-  avatarCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  subDetailRow: {
+    flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 4,
+    marginTop: 5,
   },
-  avatarText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "700",
+  detailSub: {
+    fontSize: 13,
+    color: "#555555",
+    textAlign: "center",
+    fontWeight: "400",
+  },
+  bankLogo: {
+    width: 16,
+    height: 16,
+    marginLeft: 6,
+    borderRadius: 8,
   },
 
-  dashedDivider: {
-    height: 1,
-    width: "100%",
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderStyle: "dashed",
-    marginVertical: 20,
-    borderRadius: 1,
+  dividerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginVertical: 22,
+    paddingHorizontal: 0,
   },
-  metaInfoContainer: {
+  dashedLine: {
+    flex: 1,
+    height: 0,
+    borderTopWidth: 1,
+    borderStyle: "dotted",
+    borderColor: "#D1D5DB",
+  },
+  speedText: {
+    marginHorizontal: 12,
+    color: "#9CA3AF",
+    fontSize: 11,
+    fontWeight: "500",
+  },
+
+  metaText: {
+    textAlign: "center",
+    fontSize: 12.5,
+    color: "#888888",
+    marginTop: 10,
+    fontWeight: "400",
+  },
+
+  footerLogosRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
     marginTop: 20,
   },
-  metaText: {
+  footerPaytm: {
     fontSize: 13,
-    color: "#6B7280",
-    marginBottom: 6,
+    fontWeight: "800",
+    color: "#4D4D4D",
   },
-
-  zigzagWrapper: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    height: 12,
-    overflow: "hidden",
-    backgroundColor: "transparent",
-    marginHorizontal: 16,
-  },
-  zigzagTriangle: {
-    width: 14,
-    height: 14,
-    backgroundColor: "#FFFFFF",
-    transform: [{ rotate: "45deg" }],
-    marginTop: -7,
-    marginLeft: -1,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-
-  secureFooter: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: 35,
-  },
-  shieldIcon: {
-    width: 20,
-    height: 24,
-    borderWidth: 2,
-    borderColor: "#0057FF",
-    borderBottomLeftRadius: 10,
-    borderBottomRightRadius: 10,
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 8,
-  },
-  shieldTick: {
-    color: "#0057FF",
-    fontSize: 12,
-    fontWeight: "bold",
-  },
-  secureText: {
-    color: "#002D62",
+  footerPaytmLetters: {
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "800",
+    color: "#00BAF2",
   },
-
-  // ✅ Subtitle Styles
-  sharedSubtitle: {
-    textAlign: "center",
+  footerPipe: {
+    fontSize: 18,
+    color: "#D1D5DB",
+    marginHorizontal: 8,
+    fontWeight: "300",
+    paddingBottom: 2,
+  },
+  poweredByContainer: {
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 4,
+    marginLeft: 4,
+  },
+  poweredText: {
+    fontSize: 6.5,
+    color: "#888888",
+    lineHeight: 7.5,
+    fontWeight: "400",
+  },
+  upiText: {
     fontSize: 14,
-    color: "#555",
-    marginTop: 15,
-    marginBottom: 10,
+    fontWeight: "800",
     fontStyle: "italic",
+    color: "#4D4D4D",
+    marginLeft: 2,
+  },
+  yesBankCheck: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#4D4D4D",
+    marginRight: 2,
+  },
+  yesBankText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#4D4D4D",
+    letterSpacing: 0.5,
   },
 
   actionButtonsContainer: {
     flexDirection: "row",
     justifyContent: "center",
-    marginTop: 40,
+    marginTop: 20,
     gap: 15,
   },
   actionBtn: {
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "#FFFFFF",
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 20,

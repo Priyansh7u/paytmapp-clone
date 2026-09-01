@@ -1,7 +1,7 @@
-import { Feather, MaterialIcons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     Alert,
     Dimensions,
@@ -34,7 +34,6 @@ const { width } = Dimensions.get("window");
 const BANK_LOGO_URL =
   "https://companieslogo.com/img/orig/UNIONBANK.NS-5bba728d.png?t=1720244494";
 
-// NEW MONEY TRANSFER ICON
 const MONEY_TRANSFER_ICON_URL =
   "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTBOGze8wQaodKqwjGf3qHutKWjBofUksiKWQxUJFFJ5A&s=10";
 
@@ -42,8 +41,31 @@ const MONEY_TRANSFER_ICON_URL =
 const PAYTM_BLUE = "#00BAF2";
 const PAYTM_DARK_BLUE = "#002970";
 
+// ✅ CURRENCY FORMATTING HELPER
+const formatCurrency = (amount: number): string => {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+// Helper to generate a beautiful pastel color based on merchant name (Like modern payment apps)
+const getAvatarColor = (name: string) => {
+  if (!name) return "#D2F1E4"; // Fallback
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const h = Math.abs(hash) % 360;
+  // Return pastel HSL (high lightness, medium saturation)
+  return `hsl(${h}, 60%, 85%)`;
+};
+
 export default function HistoryScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams();
 
   // --- State Management ---
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -61,16 +83,30 @@ export default function HistoryScreen() {
   // UI State for Search & Balance
   const [isSearchVisible, setIsSearchVisible] = useState(false);
   const [isBalanceVisible, setIsBalanceVisible] = useState(false);
-
-  // --- Professional UPI Modal State ---
-  const [pinModalVisible, setPinModalVisible] = useState(false);
-  const [pinInput, setPinInput] = useState("");
-  const [balanceError, setBalanceError] = useState(false);
+  const [isAuthorized, setIsAuthorized] = useState(false);
 
   // --- Search & Filter State ---
   const [searchQuery, setSearchQuery] = useState("");
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [activeFilter, setActiveFilter] = useState("All");
+
+  // ✅ HANDLE AUTHORIZATION FROM historypin.tsx
+  useEffect(() => {
+    if (params.isAuthorized === "true") {
+      setIsAuthorized(true);
+      setIsBalanceVisible(true);
+    }
+  }, [params.isAuthorized]);
+
+  // ✅ CHECK AUTHORIZATION WHEN SCREEN FOCUSES
+  useFocusEffect(
+    useCallback(() => {
+      // If not authorized, hide balance
+      if (!isAuthorized) {
+        setIsBalanceVisible(false);
+      }
+    }, [isAuthorized]),
+  );
 
   // --- Load Data (Auto-refresh on focus) ---
   const loadData = useCallback(async () => {
@@ -102,7 +138,10 @@ export default function HistoryScreen() {
           txnDate.getMonth() === currentMonth &&
           txnDate.getFullYear() === currentYear
         ) {
-          currentMonthTotal += txn.amount;
+          // Only count successful transactions for "Total Spent"
+          if (txn.status === "SUCCESS") {
+            currentMonthTotal += txn.amount;
+          }
         }
       });
 
@@ -190,41 +229,16 @@ export default function HistoryScreen() {
     [transactions],
   );
 
-  // --- Professional UPI PIN Logic ---
+  // ✅ HANDLE CHECK BALANCE - Navigate to historypin.tsx
   const handleCheckBalanceClick = () => {
-    if (isBalanceVisible) {
+    if (isBalanceVisible && isAuthorized) {
+      // Hide balance on click
       setIsBalanceVisible(false);
+      setIsAuthorized(false);
       return;
     }
-    setPinModalVisible(true);
-    setPinInput("");
-    setBalanceError(false);
-  };
-
-  const handleKeyPress = (val: string) => {
-    if (val === "back") {
-      setPinInput((prev) => prev.slice(0, -1));
-    } else if (val === "submit") {
-      verifyPinAndShowBalance();
-    } else {
-      if (pinInput.length < 6) {
-        setPinInput((prev) => prev + val);
-      }
-    }
-  };
-
-  const verifyPinAndShowBalance = () => {
-    if (pinInput.length < 6) return;
-    const CORRECT_PIN = "668466";
-    if (pinInput === CORRECT_PIN) {
-      setIsBalanceVisible(true);
-      setPinModalVisible(false);
-      setBalanceError(false);
-      setPinInput("");
-    } else {
-      setBalanceError(true);
-      setPinInput("");
-    }
+    // Navigate to historypin.tsx for PIN verification
+    router.push("/historypin");
   };
 
   // --- Export CSV Logic ---
@@ -310,7 +324,7 @@ export default function HistoryScreen() {
             <View style={styles.monthTotalTextWrap}>
               <Text style={styles.totalLabel}>Total Spent</Text>
               <Text style={styles.totalAmount}>
-                ₹{totalSpentForMonth.toLocaleString("en-IN")}
+                {formatCurrency(totalSpentForMonth)}
               </Text>
             </View>
             <View style={styles.monthChevronBtn}>
@@ -326,7 +340,8 @@ export default function HistoryScreen() {
             item.amount > 0 &&
             item.merchantName?.toLowerCase().includes("received");
 
-          const isBansal = item.merchantName?.toLowerCase().includes("bansal");
+          // DYNAMIC AVATAR - Beautiful Pastel + Center Initials
+          const avatarColor = getAvatarColor(item.merchantName || "User");
           const initials =
             item.merchantName
               ?.split(" ")
@@ -340,8 +355,9 @@ export default function HistoryScreen() {
               key={item.txnId + index}
               style={styles.transactionCard}
               onPress={() =>
+                // ✅ FIXED: Changed from "/receipt" to "/resist"
                 router.push({
-                  pathname: "/receipt",
+                  pathname: "/resist",
                   params: {
                     txnId: item.txnId,
                     merchantName: item.merchantName,
@@ -359,28 +375,14 @@ export default function HistoryScreen() {
               <View style={styles.txnRow}>
                 {/* Left Side */}
                 <View style={styles.txnLeft}>
-                  {/* COLORFUL AVATAR CIRCLE */}
+                  {/* DYNAMIC AVATAR CIRCLE - Matching modern app styles */}
                   <View
                     style={[
                       styles.avatarCircle,
-                      isBansal
-                        ? { backgroundColor: "#FEF6D6" }
-                        : { backgroundColor: "#D2F1E4" },
+                      { backgroundColor: avatarColor },
                     ]}
                   >
-                    {isBansal ? (
-                      <View style={styles.garmentIconContainer}>
-                        <MaterialIcons
-                          name="checkroom"
-                          size={24}
-                          color="#0C2A70"
-                        />
-                      </View>
-                    ) : (
-                      <Text style={[styles.avatarText, { color: "#2BB19B" }]}>
-                        {initials}
-                      </Text>
-                    )}
+                    <Text style={styles.avatarText}>{initials}</Text>
                   </View>
 
                   {/* Text Details */}
@@ -442,7 +444,7 @@ export default function HistoryScreen() {
                           styles.txnAmountStrikethrough,
                         ]}
                       >
-                        ₹{Math.abs(item.amount)}
+                        {formatCurrency(Math.abs(item.amount))}
                       </Text>
                       <Text style={styles.failedStatusText}>Failed !</Text>
                     </View>
@@ -455,8 +457,8 @@ export default function HistoryScreen() {
                         ]}
                       >
                         {isCredit
-                          ? `+ ₹${Math.abs(item.amount)}`
-                          : `- ₹${Math.abs(item.amount)}`}
+                          ? `+ ${formatCurrency(Math.abs(item.amount))}`
+                          : `- ${formatCurrency(Math.abs(item.amount))}`}
                       </Text>
                       <View style={styles.txnFromRow}>
                         <Text style={styles.fromLabel}>
@@ -520,13 +522,13 @@ export default function HistoryScreen() {
                 />
               </View>
 
-              {isBalanceVisible ? (
+              {isBalanceVisible && isAuthorized ? (
                 <TouchableOpacity
                   style={styles.balanceDisplayContainer}
                   onPress={handleCheckBalanceClick}
                 >
                   <Text style={styles.balanceAmountText}>
-                    ₹{balance.toLocaleString()}
+                    {formatCurrency(balance)}
                   </Text>
                 </TouchableOpacity>
               ) : (
@@ -642,7 +644,7 @@ export default function HistoryScreen() {
           </TouchableOpacity>
         </ScrollView>
 
-        {/* --- PORTFOLIO SECTION --- */}
+        {/* --- PORTFOLIO SECTION (No Emojis, add your SVG links below) --- */}
         <Text style={styles.sectionTitle}>Portfolio</Text>
         <ScrollView
           horizontal
@@ -652,7 +654,13 @@ export default function HistoryScreen() {
         >
           <TouchableOpacity style={styles.portfolioCard}>
             <View style={styles.portfolioIconBox}>
-              <Text style={{ fontSize: 16 }}>💰</Text>
+              {/* Insert your SVG link here */}
+              <Image
+                source={{
+                  uri: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSrmrSHBZ0GSbja1T9hA475DCMRKAxbzQvQvctymQhyJA&s=10",
+                }}
+                style={styles.portfolioIconImg}
+              />
             </View>
             <View style={{ flex: 1, justifyContent: "center" }}>
               <Text style={styles.portfolioTitle}>Save in Gold</Text>
@@ -662,11 +670,49 @@ export default function HistoryScreen() {
 
           <TouchableOpacity style={styles.portfolioCard}>
             <View style={styles.portfolioIconBox}>
-              <Text style={{ fontSize: 16 }}>🪙</Text>
+              {/* Insert your SVG link here */}
+              <Image
+                source={{
+                  uri: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSrmrSHBZ0GSbja1T9hA475DCMRKAxbzQvQvctymQhyJA&s=10",
+                }}
+                style={styles.portfolioIconImg}
+              />
             </View>
             <View style={{ flex: 1, justifyContent: "center" }}>
               <Text style={styles.portfolioTitle}>Gold SIP</Text>
               <Text style={styles.portfolioSub}>2,502</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.portfolioCard}>
+            <View style={styles.portfolioIconBox}>
+              {/* Insert your SVG link here */}
+              <Image
+                source={{
+                  uri: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTXRi5BzOUjGIpfpK4bs9hSqqvGeJIns0dLedgSmnQsAg&s=10",
+                }}
+                style={styles.portfolioIconImg}
+              />
+            </View>
+            <View style={{ flex: 1, justifyContent: "center" }}>
+              <Text style={styles.portfolioTitle}>Mutual Funds</Text>
+              <Text style={styles.portfolioSub}>Start ₹500</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.portfolioCard}>
+            <View style={styles.portfolioIconBox}>
+              {/* Insert your SVG link here */}
+              <Image
+                source={{
+                  uri: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcScoVFeZ2aSeucBq7Ozm-QeWgcM7D_RTURESbWr59fkng&s=10",
+                }}
+                style={styles.portfolioIconImg}
+              />
+            </View>
+            <View style={{ flex: 1, justifyContent: "center" }}>
+              <Text style={styles.portfolioTitle}>NPS</Text>
+              <Text style={styles.portfolioSub}>Tax Benefits</Text>
             </View>
           </TouchableOpacity>
         </ScrollView>
@@ -733,142 +779,13 @@ export default function HistoryScreen() {
           monthKeys.map((month) => renderMonthGroup({ item: month }))
         )}
 
-        {/* Brand Bottom Footer Center Pinned */}
+        {/* --- ORIGINAL TEXT FOOTER RESTORED --- */}
         <View style={styles.brandFooter}>
           <Text style={styles.brandFooterText}>paytm</Text>
           <Text style={styles.brandFooterDivider}>|</Text>
           <Text style={styles.brandFooterSub}>Powered by UPI</Text>
         </View>
       </ScrollView>
-
-      {/* --- PROFESSIONAL UPI PIN MODAL --- */}
-      <Modal
-        visible={pinModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setPinModalVisible(false)}
-      >
-        <View style={styles.upiModalContainer}>
-          <View style={styles.upiPinScreen}>
-            <View style={styles.upiHeaderSection}>
-              <View style={styles.upiBankHeader}>
-                <Text style={styles.upiBankName}>Union Bank of India</Text>
-                <Text style={styles.upiAccountInfo}>Savings Account</Text>
-              </View>
-              <Image
-                source={{ uri: BANK_LOGO_URL }}
-                style={styles.upiSbiLogo}
-              />
-            </View>
-
-            <View style={styles.upiBodySection}>
-              <Text style={styles.upiPinTitle}>ENTER 6-DIGIT UPI PIN</Text>
-
-              <View style={styles.upiDotsContainer}>
-                {[1, 2, 3, 4, 5, 6].map((_, i) => (
-                  <View
-                    key={i}
-                    style={[
-                      styles.upiDot,
-                      pinInput.length > i && styles.upiDotFilled,
-                    ]}
-                  />
-                ))}
-              </View>
-
-              {balanceError && (
-                <Text style={styles.upiErrorText}>
-                  Incorrect UPI PIN. Please try again.
-                </Text>
-              )}
-            </View>
-
-            {/* Custom Numpad */}
-            <View style={styles.upiNumpadSection}>
-              <View style={styles.upiNumpadRow}>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("1")}
-                >
-                  <Text style={styles.upiNumText}>1</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("2")}
-                >
-                  <Text style={styles.upiNumText}>2</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("3")}
-                >
-                  <Text style={styles.upiNumText}>3</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.upiNumpadRow}>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("4")}
-                >
-                  <Text style={styles.upiNumText}>4</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("5")}
-                >
-                  <Text style={styles.upiNumText}>5</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("6")}
-                >
-                  <Text style={styles.upiNumText}>6</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.upiNumpadRow}>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("7")}
-                >
-                  <Text style={styles.upiNumText}>7</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("8")}
-                >
-                  <Text style={styles.upiNumText}>8</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("9")}
-                >
-                  <Text style={styles.upiNumText}>9</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.upiNumpadRow}>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("back")}
-                >
-                  <Feather name="delete" size={24} color="#111" />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.upiNumKey}
-                  onPress={() => handleKeyPress("0")}
-                >
-                  <Text style={styles.upiNumText}>0</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.upiNumKey, styles.upiSubmitKey]}
-                  onPress={() => handleKeyPress("submit")}
-                >
-                  <MaterialIcons name="check" size={28} color="#FFF" />
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       {/* --- FILTER MODAL --- */}
       <Modal
@@ -1019,11 +936,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
+    borderWidth: 1,
+    borderColor: "#E8ECF0",
   },
   balanceAmountText: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#000",
+    color: "#1E2022",
   },
 
   /* --- RESIZED DOTTED BLUE CARDS --- */
@@ -1092,7 +1011,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
 
-  /* --- RESIZED PORTFOLIO CARDS --- */
+  /* --- PORTFOLIO CARDS (Updated to support your custom links) --- */
   portfolioCarousel: {
     paddingLeft: 20,
   },
@@ -1121,6 +1040,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#EEF2F6",
+  },
+  portfolioIconImg: {
+    width: 22,
+    height: 22,
+    resizeMode: "contain",
   },
   portfolioTitle: {
     fontSize: 14,
@@ -1216,10 +1140,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+
+  /* --- TRANSACTION CARDS --- */
   transactionCard: {
     backgroundColor: "#FFFFFF",
-    paddingHorizontal: 20,
     paddingVertical: 14,
+    marginHorizontal: 20,
     borderBottomWidth: 1,
     borderBottomColor: "#F4F6F9",
   },
@@ -1233,32 +1159,28 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 14,
   },
+  /* DYNAMIC AVATAR STYLING */
   avatarCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
-  },
-  garmentIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#FEF1C9",
-    justifyContent: "center",
-    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.05)",
   },
   avatarText: {
-    fontSize: 16,
-    fontWeight: "700",
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#1E2022",
   },
   txnDetails: {
     flex: 1,
     justifyContent: "center",
   },
   txnMerchant: {
-    fontSize: 16,
-    fontWeight: "700",
+    fontSize: 15,
+    fontWeight: "600",
     color: "#1E2022",
     lineHeight: 20,
   },
@@ -1266,7 +1188,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#78828A",
     marginTop: 2,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   txnBadge: {
     flexDirection: "row",
@@ -1276,7 +1198,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: 20,
   },
   badgeTransfer: {
@@ -1289,19 +1211,19 @@ const styles = StyleSheet.create({
     backgroundColor: "#FCE8E6",
   },
   txnBadgeText: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontSize: 10,
+    fontWeight: "500",
     color: "#14AE5C",
   },
   txnBadgeTextSuccess: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontSize: 10,
+    fontWeight: "500",
     color: "#14AE5C",
     marginLeft: 4,
   },
   txnBadgeTextFailed: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontSize: 10,
+    fontWeight: "500",
     color: "#D32F2F",
   },
   txnRight: {
@@ -1310,8 +1232,8 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   txnAmount: {
-    fontSize: 16,
-    fontWeight: "700",
+    fontSize: 15,
+    fontWeight: "600",
     color: "#1E2022",
   },
   txnAmountCredit: {
@@ -1323,7 +1245,7 @@ const styles = StyleSheet.create({
   },
   failedStatusText: {
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "500",
     color: "#D32F2F",
     marginTop: 2,
   },
@@ -1335,7 +1257,7 @@ const styles = StyleSheet.create({
   fromLabel: {
     fontSize: 12,
     color: "#78828A",
-    fontWeight: "500",
+    fontWeight: "400",
   },
   fromBankLogo: {
     width: 14,
@@ -1343,6 +1265,8 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
     marginLeft: 4,
   },
+
+  /* --- RESTORED PLAIN TEXT FOOTER --- */
   brandFooter: {
     flexDirection: "row",
     justifyContent: "center",
@@ -1364,6 +1288,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#78828A",
   },
+
   empty: {
     alignItems: "center",
     justifyContent: "center",
@@ -1380,101 +1305,6 @@ const styles = StyleSheet.create({
     color: "#78828A",
     textAlign: "center",
     marginTop: 4,
-  },
-  upiModalContainer: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "flex-end",
-  },
-  upiPinScreen: {
-    backgroundColor: "#FFF",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingBottom: 20,
-  },
-  upiHeaderSection: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: "#EEE",
-  },
-  upiBankHeader: {
-    flex: 1,
-  },
-  upiBankName: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#111",
-  },
-  upiAccountInfo: {
-    fontSize: 12,
-    color: "#666",
-    marginTop: 2,
-  },
-  upiSbiLogo: {
-    width: 30,
-    height: 30,
-    resizeMode: "contain",
-  },
-  upiBodySection: {
-    alignItems: "center",
-    paddingVertical: 30,
-  },
-  upiPinTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#444",
-    letterSpacing: 0.5,
-  },
-  upiDotsContainer: {
-    flexDirection: "row",
-    gap: 16,
-    marginTop: 20,
-  },
-  upiDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: "#CCC",
-    backgroundColor: "transparent",
-  },
-  upiDotFilled: {
-    backgroundColor: "#111",
-    borderColor: "#111",
-  },
-  upiErrorText: {
-    color: "#D32F2F",
-    fontSize: 13,
-    marginTop: 16,
-    fontWeight: "500",
-  },
-  upiNumpadSection: {
-    paddingHorizontal: 10,
-  },
-  upiNumpadRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginVertical: 4,
-  },
-  upiNumKey: {
-    flex: 1,
-    height: 54,
-    justifyContent: "center",
-    alignItems: "center",
-    marginHorizontal: 4,
-    borderRadius: 8,
-    backgroundColor: "#F5F7FA",
-  },
-  upiNumText: {
-    fontSize: 22,
-    fontWeight: "600",
-    color: "#111",
-  },
-  upiSubmitKey: {
-    backgroundColor: "#00BAF2",
   },
   filterModalOverlay: {
     flex: 1,
@@ -1504,7 +1334,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F5F7FA",
   },
   filterOptionActive: {
-    backgroundColor: "#E6F7ED",
+    backgroundColor: "#E0F2FE", // Very light Paytm blue
   },
   filterOptionText: {
     fontSize: 14,
@@ -1512,7 +1342,7 @@ const styles = StyleSheet.create({
     color: "#444",
   },
   filterOptionTextActive: {
-    color: "#00BAF2",
+    color: "#00BAF2", // Paytm blue
     fontWeight: "700",
   },
 });

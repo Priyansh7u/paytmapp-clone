@@ -126,7 +126,7 @@ function FloatingScanButton({ visible }: { visible: boolean }) {
         style={styles.floatingTouchable}
       >
         <LinearGradient
-          colors={["#0055D6", "#002A78", "#000B22"]}
+          colors={["#136AC4", "#115298", "#0C3866", "#031F3D"]}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
           style={styles.floatingBtnGradient}
@@ -158,7 +158,7 @@ export default function IndexScreen() {
 
   const banners = [
     "https://assetscdn1.paytm.com/images/catalog/view_item/1942488/761925040689554.jpg",
-    "https://assetscdn1.paytm.com/images/catalog/view_item/3134667/36887499051496070.png",
+    "https://assetscdn1.paytm.com/images/catalog/view_item/3022660/4291820506003774.png",
     "https://wpblogassets.paytm.com/paytmblog/uploads/2026/06/Pocket-money-1.png",
   ];
 
@@ -304,8 +304,8 @@ export default function IndexScreen() {
         >
           {/* --- 1. UPI MONEY TRANSFER --- */}
           <Text style={styles.sectionTitle}>UPI Money Transfer</Text>
-          <View style={styles.card}>
-            <View style={styles.gridRow}>
+          <View style={styles.upiContainer}>
+            <View style={styles.upiGridRow}>
               <UPIIcon
                 icon="qr-code-scanner"
                 label1="Scan"
@@ -313,7 +313,7 @@ export default function IndexScreen() {
                 onPress={() => router.push("/qr")}
               />
               <UPIIcon
-                icon="contact-phone"
+                icon="contacts"
                 label1="To Mobile /"
                 label2="Contact"
                 onPress={() => router.push("/pay-anyone")}
@@ -325,7 +325,7 @@ export default function IndexScreen() {
                 onPress={() => router.push("/recent-payments")}
               />
               <UPIIcon
-                icon="history"
+                icon="receipt-long"
                 label1="Balance &"
                 label2="History"
                 onPress={() => router.push("/history")}
@@ -441,7 +441,12 @@ export default function IndexScreen() {
                 }}
               >
                 <Text style={styles.splitCardTitle}>Credit Score</Text>
-                <MaterialIcons name="speed" size={24} color="#00BAF2" />
+                <Image
+                  source={{
+                    uri: "https://assetscdn1.paytm.com/images/catalog/view_item/3139280/4301801179843778.png",
+                  }}
+                  style={{ width: 24, height: 24, resizeMode: "contain" }}
+                />
               </View>
               <Text style={styles.splitCardSubtext}>
                 Free, 1-tap check : no impact on score
@@ -450,15 +455,21 @@ export default function IndexScreen() {
 
             <View style={styles.splitRightContainer}>
               <View style={[styles.splitRightCard, { marginBottom: 8 }]}>
-                <MaterialIcons
-                  name="flight-takeoff"
-                  size={18}
-                  color="#00BAF2"
+                <Image
+                  source={{
+                    uri: "https://assetscdn1.paytm.com/images/wap/production/20260128/1769583668741.png",
+                  }}
+                  style={{ width: 18, height: 18, resizeMode: "contain" }}
                 />
                 <Text style={styles.splitSmallTitle}>Flights @15% Off</Text>
               </View>
               <View style={styles.splitRightCard}>
-                <MaterialIcons name="bolt" size={20} color="#FFB300" />
+                <Image
+                  source={{
+                    uri: "https://assetscdn1.paytm.com/images/catalog/view_item/3240133/2243855800048574.png",
+                  }}
+                  style={{ width: 20, height: 20, resizeMode: "contain" }}
+                />
                 <Text style={styles.splitSmallTitle}>What's New</Text>
               </View>
             </View>
@@ -469,11 +480,20 @@ export default function IndexScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 16 }}
-            style={{ marginBottom: 16 }}
+            style={{ marginBottom: 12 }}
           >
-            <PillBtn icon="card-giftcard" text="Refer & Win" />
-            <PillBtn icon="local-offer" text="Cashback & Offers" />
-            <PillBtn icon="account-balance-wallet" text="Wallet Services" />
+            <PillBtn
+              uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSzSiG_BMreXmAAMVTaVxs9DzVA7EGK9f7ZdUcTTM1ugA&s=10"
+              text="Refer & Win"
+            />
+            <PillBtn
+              uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTSZfRbilr89NVDR1YrdZzuHoiJu51kPAC12mMDVRdfgQ&s=10"
+              text="Cashback & Offers"
+            />
+            <PillBtn
+              uri="https://assetscdn1.paytm.com/images/catalog/view_item/852473/36897106278224582.png"
+              text="Wallet Services"
+            />
           </ScrollView>
 
           {/* --- 5. SLIDING BANNER CAROUSEL --- */}
@@ -753,7 +773,7 @@ export default function IndexScreen() {
                 }
               />
               <PillSmall
-                icon="flight-takeoff"
+                uri="https://assetscdn1.paytm.com/images/wap/production/20260128/1769583668741.png"
                 text="Track Flight Status"
                 style={{ marginLeft: 12 }}
                 onPress={() =>
@@ -829,15 +849,39 @@ export default function IndexScreen() {
                   )
                 }
               />
-              <View style={styles.gridItem}>
-                <View />
-              </View>
-              <View style={styles.gridItem}>
-                <View />
-              </View>
-              <View style={styles.gridItem}>
-                <View />
-              </View>
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTmRs9Dvy7z0klYe1gne2H-kMcKRzicYHcEaMGm-1M4ZQ&s=10"
+                label1="Savings"
+                label2="Account"
+                onPress={() =>
+                  openWebView(
+                    "https://www.paytm.bank.in/savings-account/",
+                    "Savings Account",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRktBTm9xj1m2TEAgPq9gxiiFHNGWrrU30GtbZ4mT4IGA&s=10"
+                label1="Fixed"
+                label2="Deposit"
+                onPress={() =>
+                  openWebView(
+                    "https://www.paytm.bank.in/fixed-deposit/",
+                    "Fixed Deposit",
+                  )
+                }
+              />
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzrKewxhLXfznJDYMHqXFhGUJXh-dqs6Q4wOU9udr6ow&s=10"
+                label1="Digital"
+                label2="Debit Card"
+                onPress={() =>
+                  openWebView(
+                    "https://www.paytm.bank.in/debit-card/",
+                    "Digital Debit Card",
+                  )
+                }
+              />
             </View>
           </View>
 
@@ -918,9 +962,14 @@ export default function IndexScreen() {
                   openWebView("https://paytm.com/all", "All Services")
                 }
               />
-              <View style={styles.gridItem}>
-                <View />
-              </View>
+              <ImageIcon
+                uri="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTzDNKNjGWqnGLy9pnEwwlNbvMZou2Xfap2jWI8GqYugw&s=10"
+                label1="Paytm"
+                label2="Wallet"
+                onPress={() =>
+                  openWebView("https://paytm.com/wallet", "Paytm Wallet")
+                }
+              />
             </View>
           </View>
 
@@ -992,9 +1041,9 @@ const UPIIcon = ({
   label2: string;
   onPress?: any;
 }) => (
-  <TouchableOpacity onPress={onPress} style={styles.gridItem}>
-    <View style={styles.blueCircle}>
-      <MaterialIcons name={icon} size={26} color="#FFFFFF" />
+  <TouchableOpacity onPress={onPress} style={styles.upiGridItem}>
+    <View style={styles.upiBlueCircle}>
+      <MaterialIcons name={icon} size={26} color="#FFFF" />
     </View>
     <Text style={styles.gridLabel}>{label1}</Text>
     <Text style={styles.gridLabel}>{label2}</Text>
@@ -1030,9 +1079,16 @@ const ImageIcon = ({
   </TouchableOpacity>
 );
 
-const PillBtn = ({ icon, text }: { icon: any; text: string }) => (
+const PillBtn = ({ uri, text }: { uri?: string; text: string }) => (
   <TouchableOpacity style={styles.pillBtn}>
-    <MaterialIcons name={icon} size={18} color="#002970" />
+    {uri ? (
+      <Image
+        source={{ uri }}
+        style={{ width: 18, height: 18, resizeMode: "contain" }}
+      />
+    ) : (
+      <MaterialIcons name="card-giftcard" size={18} color="#002970" />
+    )}
     <Text style={styles.pillBtnText}>{text}</Text>
   </TouchableOpacity>
 );
@@ -1087,7 +1143,7 @@ const BrandBox = ({
 // 4. STYLES
 // ==========================================
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F5F7FA" },
+  container: { flex: 1, backgroundColor: "#FAFAFA" },
 
   header: {
     flexDirection: "row",
@@ -1109,20 +1165,21 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   logoImage: {
-    width: 170,
-    height: 65,
+    width: 130,
+    height: 75,
     resizeMode: "contain",
     alignSelf: "flex-start",
   },
   headerIcons: { flexDirection: "row", alignItems: "center" },
 
+  // ✅ INCREASED: Section title text size (18 → 22)
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: "800",
     color: "#1C2126",
-    marginHorizontal: 16,
+    marginHorizontal: 20,
     marginBottom: 10,
-    marginTop: 24,
+    marginTop: 20,
     fontFamily: "System",
     letterSpacing: -0.3,
   },
@@ -1130,29 +1187,34 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
     paddingHorizontal: 16,
-    paddingVertical: 18,
+    paddingVertical: 20,
     marginHorizontal: 16,
     marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
   },
+
+  // ✅ UPI container WITHOUT white background
+  upiContainer: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    paddingVertical: 12,
+  },
+
   cardHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 18,
   },
+
+  // ✅ INCREASED: Card section title text size (17 → 20)
   cardSectionTitle: {
-    fontSize: 16,
+    fontSize: 20,
     fontWeight: "800",
     color: "#1C2126",
     fontFamily: "System",
   },
   viewAllText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "700",
     color: "#00BAF2",
     fontFamily: "System",
@@ -1161,30 +1223,55 @@ const styles = StyleSheet.create({
   gridRow: { flexDirection: "row", justifyContent: "space-between" },
   gridItem: { alignItems: "center", width: "25%" },
 
-  blueCircle: {
-    width: 48,
-    height: 48,
-    backgroundColor: "#002970",
-    borderRadius: 24,
+  // ✅ UPI grid row with proper spacing
+  upiGridRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+  },
+
+  // ✅ UPI grid item with proper width
+  upiGridItem: {
+    alignItems: "center",
+    width: "22%",
+  },
+
+  // ✅ UPI blue circle WITH WHITE BORDER and BLUE FILL
+  upiBlueCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 26,
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+    backgroundColor: "#004299",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 10,
+  },
+
+  blueCircle: {
+    width: 52,
+    height: 52,
+    backgroundColor: "#004299",
+    borderRadius: 26,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 10,
   },
   imageIconStyle: {
-    width: 36,
-    height: 36,
-    marginBottom: 8,
+    width: 40,
+    height: 40,
+    marginBottom: 10,
     resizeMode: "contain",
   },
   gridLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
     textAlign: "center",
     color: "#4B5563",
-    lineHeight: 14,
+    lineHeight: 16,
     fontFamily: "System",
   },
-
+  // ✅ INCREASED: Split container card sizes
   splitContainer: {
     flexDirection: "row",
     marginHorizontal: 16,
@@ -1195,14 +1282,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
-    padding: 16,
+    padding: 22,
     marginRight: 6,
     justifyContent: "space-between",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
   },
   splitRightContainer: {
     flex: 1,
@@ -1212,34 +1294,33 @@ const styles = StyleSheet.create({
   splitRightCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingVertical: 20,
+    paddingHorizontal: 18,
     flexDirection: "row",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
   },
+
+  // ✅ INCREASED: Split card title text size (16 → 18)
   splitCardTitle: {
-    fontSize: 15,
+    fontSize: 18,
     fontWeight: "800",
     color: "#1C2126",
     fontFamily: "System",
   },
   splitCardSubtext: {
-    fontSize: 12,
+    fontSize: 13,
     color: "#6B7280",
-    lineHeight: 15,
+    lineHeight: 18,
     marginTop: 8,
     fontFamily: "System",
   },
+
+  // ✅ INCREASED: Split small title text size (14 → 16)
   splitSmallTitle: {
-    fontSize: 13,
+    fontSize: 16,
     fontWeight: "700",
     color: "#1C2126",
-    marginLeft: 10,
+    marginLeft: 12,
     fontFamily: "System",
   },
 
@@ -1247,16 +1328,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    marginRight: 8,
+    borderRadius: 22,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginRight: 10,
   },
   pillBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "700",
     color: "#1C2126",
-    marginLeft: 6,
+    marginLeft: 8,
     fontFamily: "System",
   },
   rowStart: { flexDirection: "row", paddingHorizontal: 0 },
@@ -1264,24 +1345,25 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#F3F4F6",
-    borderRadius: 20,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    borderRadius: 22,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
   },
   pillSmallText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700",
     color: "#4B5563",
-    marginLeft: 6,
+    marginLeft: 8,
     fontFamily: "System",
   },
 
+  // ✅ INCREASED: Banner size (130 → 170)
   bannerContainer: {
     marginHorizontal: 16,
     marginBottom: 12,
     borderRadius: 16,
     overflow: "hidden",
-    height: 100,
+    height: 170,
     position: "relative",
   },
   bannerImage: {
@@ -1291,7 +1373,7 @@ const styles = StyleSheet.create({
   },
   carouselIndicatorContainer: {
     position: "absolute",
-    bottom: 8,
+    bottom: 10,
     left: 0,
     right: 0,
     flexDirection: "row",
@@ -1299,25 +1381,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   carouselIndicator: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: "rgba(255, 255, 255, 0.4)",
-    marginHorizontal: 3,
+    marginHorizontal: 4,
   },
   carouselIndicatorActive: {
     backgroundColor: "#FFFFFF",
-    width: 12,
+    width: 16,
   },
 
   brandBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     backgroundColor: "#F3F4F6",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 6,
+    marginBottom: 8,
     overflow: "hidden",
   },
   brandIconImage: {
@@ -1326,76 +1408,50 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
   },
   brandLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700",
     color: "#374151",
     fontFamily: "System",
   },
 
-  toolBox: {
-    width: width / 3.2,
-    height: 130,
-    borderRadius: 16,
-    padding: 16,
-    justifyContent: "space-between",
-  },
-  toolTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#1C2126",
-    lineHeight: 18,
-    fontFamily: "System",
-  },
-  toolImage: {
-    width: 44,
-    height: 44,
-    resizeMode: "contain",
-    alignSelf: "flex-end",
-  },
-
   footerCard: {
-    padding: 24,
+    padding: 28,
     alignItems: "center",
   },
   footerText: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: "800",
     color: "#1C2126",
     fontFamily: "System",
   },
   footerSubtext: {
-    fontSize: 13,
+    fontSize: 14,
     color: "#6B7280",
-    marginTop: 4,
-    marginBottom: 12,
+    marginTop: 6,
+    marginBottom: 16,
     fontFamily: "System",
   },
   referBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
   },
   referText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "800",
     color: "#00BAF2",
     fontFamily: "System",
   },
 
-  // ✅ UPDATED: Floating Scan QR Button with animation
+  // ✅ UPDATED: Floating Scan QR Button without shadow
   floatingBtnWrapper: {
     position: "absolute",
-    bottom: 24,
+    bottom: 30,
     alignSelf: "center",
     zIndex: 9999,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.45,
-    shadowRadius: 10,
-    elevation: 12,
   },
   floatingTouchable: {
     borderRadius: 30,
-    borderWidth: 1.2,
+    borderWidth: 1.5,
     borderColor: "#1E68E5",
     overflow: "hidden",
   },
@@ -1403,23 +1459,23 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 28,
-    paddingVertical: 12,
-    minWidth: 195,
-    height: 52,
+    paddingHorizontal: 32,
+    paddingVertical: 14,
+    minWidth: 210,
+    height: 56,
     borderRadius: 30,
   },
   qrIconBg: {
-    padding: 4,
+    padding: 6,
     backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 6,
-    marginRight: 10,
+    borderRadius: 8,
+    marginRight: 12,
   },
   floatingText: {
     color: "#FFFFFF",
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: "700",
-    letterSpacing: 0.2,
+    letterSpacing: 0.3,
   },
 
   // ✅ Notification Badge Styles
